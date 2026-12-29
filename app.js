@@ -221,8 +221,8 @@
     const p=lastPlace;
     let x=p.x-W/2,y=p.y-H/2;
     if(cards.some(c=>p.x>=c.x&&p.x<=c.x+W&&p.y>=c.y&&p.y<=c.y+H)){
-      x+=24;
-      while(cards.some(c=>Math.abs(c.x-x)<18&&Math.abs(c.y-y)<24))x+=24;
+      x+=36;
+      while(cards.some(c=>Math.abs(c.x-x)<18&&Math.abs(c.y-y)<24))x+=36;
     }
     const c={id:deck.pop(),x,y,
       up:false,rev:Math.random()<.3,z:nextZ++};
