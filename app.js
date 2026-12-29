@@ -88,14 +88,24 @@
       },950);
     }
   }
+  const glyphContext=document.createElement('canvas').getContext('2d');
+  function glyphOffset(ctx,label,size) {
+    ctx.font='600 '+size+'px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    const m=ctx.measureText?.(label);
+    if(!m||![m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite))
+      return {x:0,y:size*.34};
+    return {x:(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,
+      y:(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2};
+  }
   function makeGlyph(label,type) {
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
     svg.setAttribute('viewBox','0 0 48 48');svg.setAttribute('aria-hidden','true');
     const text=document.createElementNS(ns,'text');
-    text.setAttribute('x','24');text.setAttribute('y','24');
-    text.setAttribute('text-anchor','middle');text.setAttribute('dominant-baseline','central');
+    const size=type==='group'?20:24,offset=glyphOffset(glyphContext,label,size);
+    text.setAttribute('x',String(24+offset.x));text.setAttribute('y',String(24+offset.y));
+    text.setAttribute('text-anchor','middle');text.setAttribute('dominant-baseline','alphabetic');
     text.setAttribute('font-family','Georgia, serif');text.setAttribute('font-weight','600');
-    text.setAttribute('font-size',type==='group'?'20':'24');text.setAttribute('fill','currentColor');
+    text.setAttribute('font-size',String(size));text.setAttribute('fill','currentColor');
     text.textContent=label;svg.append(text);return svg;
   }
   function addMarker(type,label,x,y,animate=true,z=nextZ++) {
@@ -116,7 +126,7 @@
   }
   $('clearMarkers').onclick=()=>{
     const ids=[...markers.keys()];ids.forEach(id=>removeMarker(id,false));
-    setMenu(false);if(ids.length){saveSoon();toast('已清除所有標示');}
+    setMenu(false);if(ids.length)saveSoon();
   };
   function closeMarkerMenu() {$('markerMenu').hidden=true;markerAnchor=null;}
   function openMarkerMenu(x,y) {
@@ -658,8 +668,9 @@
     ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='#d6b476';ctx.lineWidth=1.5;ctx.stroke();
     ctx.beginPath();ctx.roundRect(-19,-19,38,38,m.type==='group'?6:19);
     ctx.strokeStyle='#a18555';ctx.lineWidth=.8;ctx.stroke();
-    ctx.fillStyle='#f4d79a';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='600 '+(m.type==='group'?21:24)+'px Georgia, serif';ctx.fillText(m.label,0,1);ctx.restore();
+    ctx.fillStyle='#f4d79a';
+    const offset=glyphOffset(ctx,m.label,m.type==='group'?20:24);
+    ctx.fillText(m.label,offset.x,offset.y);ctx.restore();
   }
   $('export').onclick=async()=>{
     setMenu(false);toast('正在繪製牌桌圖片');
