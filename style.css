@@ -98,10 +98,8 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);o
 #inspectCard.show-back .inspect-face:first-child{visibility:hidden}
 #inspectCard.show-back .inspect-face.back{visibility:visible}
 .inspect-face img.reversed{transform:rotate(180deg)}
-#inspection.realistic #inspectCard:before{
-  content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;
-  background:repeating-linear-gradient(0deg,#aa916c 0px,#aa916c 1px,#75614d 2px,#c6ab80 3px);
-  transform:translateZ(-2px);
+#inspection.realistic .inspect-face{
+  box-shadow:1px 1px 0 #bda27b,2px 2px 0 #8c7458,0 15px 40px #05030e99;
 }
 #inspection.realistic .inspect-face:after{
   content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
