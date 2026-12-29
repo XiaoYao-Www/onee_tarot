@@ -56,14 +56,16 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);o
 .physics-switch:after{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#b8a6bf;transition:transform .18s,background .18s}
 [aria-checked=true] .physics-switch{background:#765b38;border-color:#c7a56b}
 [aria-checked=true] .physics-switch:after{transform:translateX(13px);background:#f0d49b}
-/* Paper edges and reflected light are only painted when explicitly enabled. */
+/* Optional soft shadows and reflected light. */
 .realistic{--light-x:36%;--light-y:28%;--shadow-x:1px;--shadow-y:4px}
-.realistic .table-card img{position:relative;box-shadow:1px 1px 0 #bda27b,2px 2px 0 #8c7458,var(--shadow-x) var(--shadow-y) 9px #080512a8}
+.realistic .table-card img{position:relative;box-shadow:var(--shadow-x) var(--shadow-y) 16px #080512bd,0 4px 32px #08051265}
+.realistic .table-card.held img{box-shadow:var(--shadow-x) 12px 24px #05030ed9,0 6px 38px #08051280}
 .realistic .table-card:not(.flipping):after,.realistic #deck .layer-0:after{
   content:"";position:absolute;inset:0;border-radius:9px;pointer-events:none;
-  background:radial-gradient(ellipse at var(--light-x) var(--light-y),#fff4d52c 0%,#fff1d30a 38%,#100a1c18 100%);
+  background:linear-gradient(120deg,transparent 38%,#fff4d526 49%,transparent 60%) var(--light-x) var(--light-y)/220% 220%,
+    radial-gradient(ellipse at var(--light-x) var(--light-y),#fff4d54a 0%,#fff1d31c 30%,#100a1c24 100%);
 }
-.realistic #deck .layer-0{box-shadow:1px 1px 0 #bda27b,2px 2px 0 #8c7458,var(--shadow-x) var(--shadow-y) 16px #080510bb}
+.realistic #deck .layer-0{box-shadow:var(--shadow-x) var(--shadow-y) 22px #080510cc,0 4px 38px #08051270}
 .brand{position:fixed;left:28px;top:25px;display:flex;align-items:center;gap:9px;color:#ddbd7e;pointer-events:none;user-select:none}
 .brand span{width:34px;height:34px;display:grid;place-items:center;border:1px solid #9c7c4d;border-radius:50%;font:29px Georgia,serif}
 .brand span svg{display:block;width:24px;height:24px}
@@ -93,11 +95,12 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);o
 #inspectCard.show-back .inspect-face.back{visibility:visible}
 .inspect-face img.reversed{transform:rotate(180deg)}
 #inspection.realistic .inspect-face{
-  box-shadow:1px 1px 0 #bda27b,2px 2px 0 #8c7458,0 15px 40px #05030e99;
+  box-shadow:var(--inspect-shadow-x,0px) var(--inspect-shadow-y,15px) 42px #05030ebd;
 }
 #inspection.realistic .inspect-face:after{
   content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
-  background:radial-gradient(ellipse at var(--inspect-light-x,50%) var(--inspect-light-y,50%),#fff5dc,transparent 68%);
+  background:linear-gradient(120deg,transparent 35%,#fff5dc 50%,transparent 65%) var(--inspect-light-x,50%) var(--inspect-light-y,50%)/220% 220%,
+    radial-gradient(ellipse at var(--inspect-light-x,50%) var(--inspect-light-y,50%),#fff5dc,transparent 68%);
   opacity:var(--inspect-gloss,.08);
 }
 #inspectHint{margin-top:24px;font-size:12px;color:#b7a6c1;letter-spacing:1px;pointer-events:none}

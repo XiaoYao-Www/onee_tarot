@@ -612,7 +612,9 @@
       const sx=Math.sin(ry*Math.PI/90),sy=Math.sin(rx*Math.PI/90);
       el.style.setProperty('--inspect-light-x',(50+sx*48)+'%');
       el.style.setProperty('--inspect-light-y',(50-sy*48)+'%');
-      el.style.setProperty('--inspect-gloss',(.08+Math.min(1,Math.abs(sx)+Math.abs(sy))*.18).toFixed(3));
+      el.style.setProperty('--inspect-shadow-x',(-sx*10)+'px');
+      el.style.setProperty('--inspect-shadow-y',(15+sy*6)+'px');
+      el.style.setProperty('--inspect-gloss',(.12+Math.min(1,Math.abs(sx)+Math.abs(sy))*.22).toFixed(3));
     }
     el.style.transform='translate('+panX+'px,'+panY+'px) scale('+(inspectZoom/inspectRaster)+') rotateX('+rx+'deg) rotateY('+ry+'deg)';
   }
