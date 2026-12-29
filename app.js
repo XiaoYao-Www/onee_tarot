@@ -2,12 +2,17 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const viewport=$('viewport'), world=$('world'), cardRoot=$('cards');
-  const W=148, H=255, BACK='back.svg', clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const W=148, H=255, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const catalog=window.TAROT_CARDS;
+  const artLibrary=window.TAROT_ART;
+  let artId='classic',artOpen=false;
+  const faceSrc=id=>artLibrary[artId].faces[id];
+  const backSrc=()=>artLibrary[artId].back;
   const faceImages=new Map();
   function preloadFace(id) {
-    if(typeof Image==='undefined'||faceImages.has(id))return;
-    const img=new Image();faceImages.set(id,img);img.src=catalog[id].src;
+    const src=faceSrc(id);
+    if(typeof Image==='undefined'||faceImages.has(src))return;
+    const img=new Image();faceImages.set(src,img);img.src=src;
     img.decode?.().catch(()=>{});
   }
   let deck=[], deckSeed=null, cards=[], nextZ=3, camera={x:0,y:0,zoom:1};
@@ -154,7 +159,7 @@
   function paintCard(el,c) {
     el.style.left=c.x+'px';el.style.top=c.y+'px';el.style.zIndex=c.z;
     el.classList.toggle('reversed',c.up&&c.rev);
-    const src=c.up?catalog[c.id].src:BACK;
+    const src=c.up?faceSrc(c.id):backSrc();
     if(el.firstElementChild.getAttribute('src')!==src) el.firstElementChild.src=src;
     el.setAttribute('aria-label',c.up?catalog[c.id].name+(c.rev?'，逆位':''):'未翻開牌卡');
   }
@@ -170,6 +175,7 @@
       });
   }
   function updateDeck() {
+    $('deckBack').src=backSrc();
     deck.slice(-3).forEach(preloadFace);
     $('deck').hidden=deck.length===0;
     $('deckLabel').hidden=deck.length===0;
@@ -252,6 +258,37 @@
     $('toggleMenu').setAttribute('aria-label',open?'收攏牌桌工具':'展開牌桌工具');
   }
   $('toggleMenu').onclick=()=>setMenu(!menuOpen);
+  function closeArtPicker() {
+    artOpen=false;$('artPicker').hidden=true;viewport.inert=false;
+    document.querySelector('.floating').inert=false;$('toggleMenu').focus();
+  }
+  function selectArt(id) {
+    if(!Object.hasOwn(artLibrary,id))return;
+    artId=id;
+    cards.forEach((c,i)=>settleFlip(i));
+    updateDeck();saveSoon();closeArtPicker();
+  }
+  function openArtPicker() {
+    setMenu(false);closeMarkerMenu();artOpen=true;
+    const options=$('artOptions');options.replaceChildren();
+    for(const [id,art] of Object.entries(artLibrary)){
+      const button=document.createElement('button');button.className='art-option';
+      button.setAttribute('aria-pressed',String(id===artId));
+      const preview=document.createElement('span');preview.className='art-preview';
+      const turn=document.createElement('span');turn.className='art-turn';
+      for(const src of [art.faces[0],art.back]){
+        const img=document.createElement('img');img.src=src;img.alt='';img.draggable=false;turn.append(img);
+      }
+      preview.append(turn);
+      const label=document.createElement('span');label.textContent=art.name;
+      button.append(preview,label);button.onclick=()=>selectArt(id);options.append(button);
+    }
+    $('artPicker').hidden=false;viewport.inert=true;document.querySelector('.floating').inert=true;
+    $('closeArt').focus();
+  }
+  $('chooseArt').onclick=openArtPicker;
+  $('closeArt').onclick=closeArtPicker;
+  $('artPicker').addEventListener('click',e=>{if(e.target===$('artPicker'))closeArtPicker();});
   $('center').onclick=()=>{setMenu(false);centerView();};
   let shuffling=false;
   const motionOK=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -305,7 +342,7 @@
       ...[...markers.values()].map(m=>({z:m.z,value:[(m.type==='card'?'n':'g')+m.label,Math.round(m.x),Math.round(m.y),0]}))
     ].sort((a,b)=>a.z-b.z).map(o=>o.value);
     const data=[+camera.zoom.toFixed(3),[Math.round(camera.x),Math.round(camera.y)],
-      ['rw',deckSeed===null?deck:deckSeed],items];
+      ['rw',deckSeed===null?deck:deckSeed],items,artId];
     return btoa(JSON.stringify(data)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   }
   function saveNow() {
@@ -338,7 +375,7 @@
     }catch{return false;}
   }
   function restoreOrdered(data) {
-    const [zoom,cam,descriptor,items]=data;
+    const [zoom,cam,descriptor,items,savedArt]=data;
     if(!Number.isFinite(zoom)||!Array.isArray(cam)||cam.length!==2||!cam.every(Number.isFinite)||
       !Array.isArray(items)||!Array.isArray(descriptor))return false;
     const order=descriptor[1];
@@ -360,6 +397,7 @@
     }
     const remaining=seeded?makeDeck(order).filter(id=>!placed.has(id)):order;
     if(new Set([...remaining,...placed]).size!==78||remaining.length+placed.size!==78)return false;
+    artId=typeof savedArt==='string'&&Object.hasOwn(artLibrary,savedArt)?savedArt:'classic';
     deck=remaining;deckSeed=seeded?order:null;cards=[];
     parsed.forEach((item,index)=>{
       const z=index+3;
@@ -483,7 +521,7 @@
   function inspect(i) {
     if(!cards[i])return;
     clearClick();settleFlip(i);setMenu(false);inspectionId=i;rx=0;ry=0;inspectZoom=1;panX=0;panY=0;inspectTapTime=0;
-    const c=cards[i], front=c.up?catalog[c.id].src:BACK, rear=c.up?BACK:catalog[c.id].src;
+    const c=cards[i], front=c.up?faceSrc(c.id):backSrc(), rear=c.up?backSrc():faceSrc(c.id);
     const makeFace=(src,back,rev)=>{
       const face=document.createElement('div');face.className='inspect-face'+(back?' back':'');
       const img=document.createElement('img');img.src=src;img.alt='';img.draggable=false;
@@ -606,7 +644,7 @@
   inspection.addEventListener('pointerup',inspectEnd);
   inspection.addEventListener('pointercancel',inspectEnd);
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){if(inspectionId>=0)closeInspect();else if(!$('markerMenu').hidden)closeMarkerMenu();else if(menuOpen)setMenu(false);}
+    if(e.key==='Escape'){if(artOpen)closeArtPicker();else if(inspectionId>=0)closeInspect();else if(!$('markerMenu').hidden)closeMarkerMenu();else if(menuOpen)setMenu(false);}
   });
   document.addEventListener('pointerdown',e=>{
     if(menuOpen&&!e.target.closest('.floating'))setMenu(false);
@@ -681,9 +719,9 @@
     setMenu(false);toast('正在繪製牌桌圖片');
     try{
       const {includeDeck,minX,minY,maxX,maxY}=exportLayout();
-      const back=includeDeck||cards.some(c=>!c.up)?await loadImage(BACK):null;
+      const back=includeDeck||cards.some(c=>!c.up)?await loadImage(backSrc()):null;
       const fronts=new Map();
-      await Promise.all(cards.filter(c=>c.up).map(async c=>fronts.set(c.id,await loadImage(catalog[c.id].src))));
+      await Promise.all(cards.filter(c=>c.up).map(async c=>fronts.set(c.id,await loadImage(faceSrc(c.id)))));
       const width=maxX-minX,height=maxY-minY,scale=Math.min(2,4096/width,4096/height);
       const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(width*scale));canvas.height=Math.max(1,Math.ceil(height*scale));
       const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.translate(-minX,-minY);

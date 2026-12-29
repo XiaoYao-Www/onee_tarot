@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#100e20">
   <title>ONEE TAROT · Rider–Waite Tarot</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=art1">
 </head>
 <body>
   <main id="viewport" aria-label="無限塔羅牌桌">
@@ -25,7 +25,7 @@
       </div>
       <div id="deck" role="button" tabindex="0" aria-label="未翻開牌堆，點擊抽一張牌">
         <div id="deckThickness" aria-hidden="true"></div>
-        <div class="deck-layer layer-0"><img src="back.svg" alt=""></div>
+        <div class="deck-layer layer-0"><img id="deckBack" src="cards/偉特經典彩色/back.jpg" alt=""></div>
       </div>
       <div id="deckLabel" aria-hidden="true"><strong>RIDER–WAITE</strong><span id="remaining">78 CARDS</span></div>
       <div id="cards"></div>
@@ -39,6 +39,7 @@
       <button id="shuffle"><i>⤨</i><span>洗牌回牌堆</span></button>
       <button id="center"><i>◎</i><span>牌桌置中</span></button>
       <button id="clearMarkers"><i>✧</i><span>清除所有標示</span></button>
+      <button id="chooseArt"><i>▤</i><span>選擇牌款</span></button>
       <button id="export"><i>▧</i><span>匯出牌桌圖片</span></button>
       <button id="share"><i>↗</i><span>複製分享網址</span></button>
       <div class="menu-help">單擊翻面 · 雙擊檢視<br>拖曳牌卡或移動桌面<br>滾輪／雙指縮放</div>
@@ -46,6 +47,7 @@
     <button id="toggleMenu" aria-label="展開牌桌工具" aria-expanded="false">✧</button>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <div class="copyright">© ONEE TAROT · All rights reserved</div>
   <div id="markerMenu" hidden aria-label="放置標示物">
     <div class="marker-menu-title">放置標示物</div>
     <div class="marker-options" id="markerOptions"></div>
@@ -54,6 +56,15 @@
     <div id="inspectStage"><div id="inspectCard"></div></div>
     <div id="inspectHint">單指旋轉 · 雙指縮放與平移 · 雙擊退出</div>
   </div>
-  <script src="cards.js"></script><script src="app.js"></script>
+  <div id="artPicker" hidden role="dialog" aria-modal="true" aria-labelledby="artTitle">
+    <div class="art-panel">
+      <button id="closeArt" aria-label="關閉牌款選擇">×</button>
+      <div class="art-kicker">CARD ART</div>
+      <h2 id="artTitle">選擇牌款</h2>
+      <p>預覽牌面與牌背，選擇一款套用至整副牌。</p>
+      <div id="artOptions" class="art-options"></div>
+    </div>
+  </div>
+  <script src="cards.js?v=art1"></script><script src="app.js?v=art1"></script>
 </body>
 </html>

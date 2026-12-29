@@ -1,10 +1,12 @@
 # ONEE TAROT
 
-純 HTML、CSS 與 JavaScript 製作的偉特塔羅無限牌桌。78 張牌面存於 `cards/`。
+[開啟 ONEE TAROT 牌桌](https://xiaoyao-www.github.io/onee_tarot/)
 
-## 使用方式
+繁體中文靜態塔羅牌桌，支援自由排列、翻牌、檢視、標示物、圖片匯出與網址分享。
 
-開啟 `index.html`。若瀏覽器限制本機圖片匯出或分享功能，可在此資料夾啟動靜態網頁伺服器。
+## 本機使用
+
+開啟 `index.html`。若瀏覽器限制本機圖片匯出或分享，可在專案資料夾啟動靜態網頁伺服器。
 
 ```powershell
 python -m http.server 8000
@@ -12,35 +14,37 @@ python -m http.server 8000
 
 接著開啟 [http://localhost:8000](http://localhost:8000)。
 
+## 牌款
+
+牌組類型目前為偉特塔羅。選單中的「選擇牌款」可切換同一牌組類型的牌面與牌背。
+
+- 偉特經典彩色
+- 哥特手繪羊皮
+
+牌款選擇會寫入分享網址。調整牌圖後可執行 `node generate-cards.cjs` 重新產生索引。
+
 ## 操作
 
-- 點擊牌堆，將牌卡正中心放在最後點擊的桌面位置。位置已有牌卡時會向右錯開。點擊牌堆不會更新定位點。
-- 單擊翻面，雙擊檢視。直接拖動牌卡，放下後移至最上層。
-- 檢視時拖曳旋轉，滾輪或雙指縮放。停止旋轉後卡牌會緩慢回正。雙擊或按 Escape 返回。
-- 直接拖動空白桌面可平移。使用滾輪或雙指縮放桌面。
-- 浮動按鈕展開洗牌、匯出圖片與複製分享網址工具。洗牌會先翻至背面，再將牌卡收回牌堆。
-- 圖片由程式依牌桌狀態繪製。
-- 網址的 `key` 參數以 Base64 URL 安全格式保存牌堆順序、位置、層次、正逆位、翻面狀態與桌面視角。分享時請使用部署後的網站網址。
-
-## 牌面來源
-
-牌面為 Pamela Colman Smith 為 1909 年 Rider–Waite–Smith 塔羅繪製的作品。本專案使用 [TarotCards 的 Rider–Waite 牌圖](https://github.com/mixvlad/TarotCards/tree/main/tarot/rider-waite)，其[來源說明](https://github.com/mixvlad/TarotCards/blob/main/tarot/rider-waite/metadata.json)列出 Wikimedia Commons 掃描來源。牌背為本專案的向量設計。
-
-調整牌圖後，可執行 `node generate-cards.cjs` 重新產生索引。
+- 點擊牌堆，在最後點擊的桌面位置發牌。單擊翻面，雙擊檢視，直接拖動卡牌或桌面。
+- 檢視時單指／左鍵拖曳旋轉，滾輪／雙指縮放，中鍵／雙指拖曳平移。
+- 雙擊空白桌面可放置標示物。拖曳可移動，雙擊可消散。
+- 浮動選單提供洗牌、置中、清除標示、選擇牌款、匯出與分享。
 
 ## 分享網址
 
-`key` 使用 URL-safe Base64 編碼的 JSON，依序包含
+`key` 使用 URL-safe Base64 編碼的 JSON。
 
 ```text
-[縮放倍率, [桌面中心 X, 桌面中心 Y], [牌組類型, 洗牌種子], 物品清單]
+[縮放倍率, [桌面中心 X, 桌面中心 Y], [牌組類型, 洗牌種子], 物品清單, 牌款 ID]
 物品清單中的每項為 [物品 ID, 中心 X, 中心 Y, 狀態]
 ```
 
-清單由底層排到頂層。數字 ID 為牌卡，`n1` 至 `n6` 為牌序標示，`gI` 至 `gVI` 為牌組標示。牌卡狀態的第 0 位代表正面朝上，第 1 位代表逆位。標示物狀態目前為 0。
+物品清單由底層排到頂層。牌款 ID 為 `classic` 或 `gothic`。未抽出的牌由洗牌種子重建，舊版網址仍可還原。
 
-未抽出的牌由洗牌種子重建。舊版網址仍可還原，舊版牌堆順序會保留於新格式的牌組欄位。
+## 版權與使用
 
-## 檢視平移
+© ONEE TAROT. All rights reserved.
 
-檢視時使用滾輪或雙指放大後，可直接拖曳平移畫面。未放大時，按住 Shift 拖曳也可平移。
+本專案為非開源專案。程式、專案設計及原創美術保留權利，未經權利人書面許可，不得複製、散布、改作或商業利用。哥特手繪羊皮牌款為 ONEE TAROT 使用生成式 AI 輔助製作與整理的美術素材。
+
+偉特經典彩色的牌面沿用 Pamela Colman Smith 於 1909 年繪製的 Rider–Waite–Smith 原始牌面，來源為 [TarotCards](https://github.com/mixvlad/TarotCards/tree/main/tarot/rider-waite)，其[來源說明](https://github.com/mixvlad/TarotCards/blob/main/tarot/rider-waite/metadata.json)列出 Wikimedia Commons 掃描來源。上述聲明不改變原始公有領域作品的權利狀態。
