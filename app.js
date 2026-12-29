@@ -4,6 +4,12 @@
   const viewport=$('viewport'), world=$('world'), cardRoot=$('cards');
   const W=148, H=255, BACK='back.svg', clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const catalog=window.TAROT_CARDS;
+  const faceImages=new Map();
+  function preloadFace(id) {
+    if(typeof Image==='undefined'||faceImages.has(id))return;
+    const img=new Image();faceImages.set(id,img);img.src=catalog[id].src;
+    img.decode?.().catch(()=>{});
+  }
   let deck=[], cards=[], nextZ=3, camera={x:0,y:0,zoom:1};
   const defaultPlace=()=>({x:W+36,y:0});
   let lastPlace=defaultPlace();
@@ -60,6 +66,7 @@
     el.setAttribute('aria-label',c.up?catalog[c.id].name+(c.rev?'，逆位':''):'未翻開牌卡');
   }
   function appendCard(c,i) {
+      preloadFace(c.id);
       const el=document.createElement('div');
       el.className='table-card';el.dataset.card=i;el.tabIndex=0;el.setAttribute('role','button');
       const img=document.createElement('img');img.alt='';img.draggable=false;el.append(img);
@@ -70,6 +77,7 @@
       });
   }
   function updateDeck() {
+    deck.slice(-3).forEach(preloadFace);
     $('deck').hidden=deck.length===0;
     $('deckLabel').hidden=deck.length===0;
     $('remaining').textContent=deck.length+' CARDS';
@@ -98,28 +106,32 @@
   function settleFlip(i) {
     const el=elementFor(i);
     if(!el||!cards[i])return;
-    clearTimeout(el._flipTimer);el._flipAnim?.cancel();
+    el._flipToken=null;el._flipAnim?.cancel();
     el._flipAnim=null;paintCard(el,cards[i]);
   }
   function flip(i) {
     if(!cards[i])return;
     settleFlip(i);
-    const el=elementFor(i);
-    const img=el?.firstElementChild, oldSrc=img?.getAttribute('src');
-    const card=cards[i],wasUp=card.up;
-    card.up=!card.up;raise(i);saveSoon();
-    if(el?.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-      clearTimeout(el._flipTimer);el._flipAnim?.cancel();
-      img.setAttribute('src',oldSrc);
-      // Keep the old face and orientation until the card is edge-on.
-      el.classList.toggle('reversed',wasUp&&card.rev);
-      el._flipAnim=el.animate([
-        {transform:'perspective(900px) rotateY(0deg)'},
-        {transform:'perspective(900px) rotateY(90deg)',offset:.5},
-        {transform:'perspective(900px) rotateY(0deg)'}],
-        {duration:400,easing:'ease-in-out'});
-      el._flipTimer=setTimeout(()=>{if(cards[i]===card)paintCard(el,card);},200);
-    }
+    const el=elementFor(i),card=cards[i],wasUp=card.up;
+    card.up=!wasUp;card.z=nextZ++;el.style.zIndex=card.z;saveSoon();
+    if(!el?.firstElementChild?.animate||!motionOK()){paintCard(el,card);return;}
+    // Animate the image independently of the deal animation on the card.
+    // Each half keeps its own orientation, including reversed faces.
+    const img=el.firstElementChild,token={};el._flipToken=token;
+    const pose=(angle,up)=>'perspective(900px) rotateY('+angle+'deg) rotateZ('+(up&&card.rev?180:0)+'deg)';
+    (async()=>{
+      const first=img.animate([{transform:pose(0,wasUp)},{transform:pose(90,wasUp)}],
+        {duration:180,easing:'ease-in',fill:'forwards'});
+      el._flipAnim=first;
+      try{await first.finished;}catch{return;}
+      if(el._flipToken!==token)return;
+      paintCard(el,card);first.cancel();
+      const second=img.animate([{transform:pose(-90,card.up)},{transform:pose(0,card.up)}],
+        {duration:200,easing:'ease-out'});
+      el._flipAnim=second;
+      try{await second.finished;}catch{return;}
+      if(el._flipToken===token){el._flipAnim=null;el._flipToken=null;}
+    })();
   }
   function drawAt() {
     if(!deck.length)return;
@@ -162,7 +174,7 @@
       if(motionOK()&&entries.length&&entries[0].el?.animate){
         // Turn visible faces over before any card travels back to the deck.
         await Promise.all(entries.map(async({c,el})=>{
-          clearTimeout(el._flipTimer);el._flipAnim?.cancel();paintCard(el,c);
+          el._flipToken=null;el._flipAnim?.cancel();paintCard(el,c);
           if(!c.up)return;
           const turn=el.animate([{transform:'perspective(900px) rotateY(0deg)'},
             {transform:'perspective(900px) rotateY(90deg)'}],{duration:170,fill:'forwards',easing:'ease-in'});
@@ -314,7 +326,7 @@
   $('deck').addEventListener('keydown',e=>{
     if(e.key==='Enter'||e.key===' '){e.preventDefault();drawAt();}
   });
-  let inspectionId=-1, rx=0, ry=0, inspectZoom=1, panX=0, panY=0, idleTimer, inspectTapTime=0;
+  let inspectionId=-1, rx=0, ry=0, inspectZoom=1, panX=0, panY=0, idleTimer, returnFrame, inspectTapTime=0;
   const inspectPointers=new Map();
   function inspect(i) {
     if(!cards[i])return;
@@ -338,7 +350,10 @@
     $('inspection').focus();
   }
   function inspectPaint() {
-    $('inspectCard').style.transform='translate('+panX+'px,'+panY+'px) scale('+inspectZoom+') rotateX('+rx+'deg) rotateY('+ry+'deg)';
+    const el=$('inspectCard');
+    const back=Math.cos(rx*Math.PI/180)*Math.cos(ry*Math.PI/180)<0;
+    el.classList.toggle('show-back',back);
+    el.style.transform='translate('+panX+'px,'+panY+'px) scale('+inspectZoom+') rotateX('+rx+'deg) rotateY('+ry+'deg)';
   }
   function inspectZoomAt(x,y,zoom) {
     const rect=$('inspectStage').getBoundingClientRect?.();
@@ -349,18 +364,37 @@
     panY=y-cy-(y-cy-panY)*ratio;
     inspectZoom=next;
   }
-  function returnIdle() {
+  function stopInspectReturn() {
     clearTimeout(idleTimer);
+    if(returnFrame!==undefined&&window.cancelAnimationFrame)window.cancelAnimationFrame(returnFrame);
+    returnFrame=undefined;
+  }
+  function returnIdle() {
+    stopInspectReturn();
     idleTimer=setTimeout(()=>{
       if(inspectPointers.size||inspectionId<0)return;
-      rx=Math.round(rx/360)*360;ry=Math.round(ry/360)*360;
-      panX=0;panY=0;inspectZoom=1;
-      $('inspectCard').style.transition='transform 1.4s cubic-bezier(.2,.7,.2,1)';inspectPaint();
+      const from={rx,ry,panX,panY,zoom:inspectZoom};
+      const targetX=Math.round(rx/360)*360,targetY=Math.round(ry/360)*360;
+      const finish=()=>{rx=targetX;ry=targetY;panX=0;panY=0;inspectZoom=1;inspectPaint();};
+      $('inspectCard').style.transition='none';
+      if(!window.requestAnimationFrame||!motionOK()){finish();return;}
+      let start;
+      function frame(time) {
+        if(inspectionId<0||inspectPointers.size)return;
+        if(start===undefined)start=time;
+        const t=clamp((time-start)/1400,0,1),remaining=Math.pow(1-t,3);
+        rx=targetX+(from.rx-targetX)*remaining;ry=targetY+(from.ry-targetY)*remaining;
+        panX=from.panX*remaining;panY=from.panY*remaining;
+        inspectZoom=1+(from.zoom-1)*remaining;inspectPaint();
+        if(t<1)returnFrame=window.requestAnimationFrame(frame);
+        else {returnFrame=undefined;finish();}
+      }
+      returnFrame=window.requestAnimationFrame(frame);
     },1200);
   }
   function closeInspect() {
     if(inspectionId<0)return;
-    const i=inspectionId;inspectionId=-1;clearTimeout(idleTimer);inspectPointers.clear();
+    const i=inspectionId;inspectionId=-1;stopInspectReturn();inspectPointers.clear();
     const finish=()=>{
       $('inspection').hidden=true;viewport.inert=false;document.querySelector('.floating').inert=false;
       elementFor(i)?.focus({preventScroll:true});
@@ -377,7 +411,7 @@
     if(e.button!==0&&e.button!==1)return;
     const onCard=!!e.target.closest('#inspectCard');
     if(!onCard&&inspectPointers.size===0&&inspectZoom<=1)return;
-    e.preventDefault();clearTimeout(idleTimer);
+    e.preventDefault();stopInspectReturn();
     inspectPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,onCard,button:e.button,pan:e.button===1});
     inspection.setPointerCapture(e.pointerId);
     $('inspectCard').style.transition='none';
@@ -400,7 +434,7 @@
   });
   inspection.addEventListener('wheel',e=>{
     if(inspectionId<0)return;
-    e.preventDefault();
+    e.preventDefault();stopInspectReturn();
     inspectZoomAt(e.clientX??innerWidth/2,e.clientY??innerHeight/2,inspectZoom*Math.exp(-e.deltaY*.0015));
     $('inspectCard').style.transition='none';inspectPaint();returnIdle();
   },{passive:false});
