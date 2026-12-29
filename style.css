@@ -62,8 +62,8 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);o
 .realistic .table-card.held img{box-shadow:var(--shadow-x) 12px 24px #05030ed9,0 6px 38px #08051280}
 .realistic .table-card:not(.flipping):after,.realistic #deck .layer-0:after{
   content:"";position:absolute;inset:0;border-radius:9px;pointer-events:none;
-  background:linear-gradient(120deg,transparent 38%,#fff4d526 49%,transparent 60%) var(--light-x) var(--light-y)/220% 220%,
-    radial-gradient(ellipse at var(--light-x) var(--light-y),#fff4d54a 0%,#fff1d31c 30%,#100a1c24 100%);
+  background:linear-gradient(120deg,transparent 38%,#fff4d509 49%,transparent 60%) var(--light-x) var(--light-y)/220% 220%,
+    radial-gradient(ellipse at var(--light-x) var(--light-y),#fff4d514 0%,#fff1d309 30%,#100a1c0c 100%);
 }
 .realistic #deck .layer-0{box-shadow:var(--shadow-x) var(--shadow-y) 22px #080510cc,0 4px 38px #08051270}
 .brand{position:fixed;left:28px;top:25px;display:flex;align-items:center;gap:9px;color:#ddbd7e;pointer-events:none;user-select:none}
