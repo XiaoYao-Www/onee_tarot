@@ -58,18 +58,12 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);o
 [aria-checked=true] .physics-switch:after{transform:translateX(13px);background:#f0d49b}
 /* Paper edges and reflected light are only painted when explicitly enabled. */
 .realistic{--light-x:36%;--light-y:28%;--shadow-x:1px;--shadow-y:4px}
-.realistic .table-card:not(.flipping):before,.realistic #deck .layer-0:before{
-  content:"";position:absolute;inset:0;border-radius:9px;pointer-events:none;
-  background:repeating-linear-gradient(to bottom,#ba9e74 0px,#ba9e74 1px,#79644f 2px,#a58a65 3px);
-  transform:translate(1px,2px);box-shadow:0 1px 0 #705c45;
-}
-.realistic .table-card:not(.flipping):before{transform:translate(var(--shadow-x),2px)}
-.realistic .table-card img{position:relative;box-shadow:var(--shadow-x) var(--shadow-y) 9px #080512a8}
+.realistic .table-card img{position:relative;box-shadow:1px 1px 0 #bda27b,2px 2px 0 #8c7458,var(--shadow-x) var(--shadow-y) 9px #080512a8}
 .realistic .table-card:not(.flipping):after,.realistic #deck .layer-0:after{
   content:"";position:absolute;inset:0;border-radius:9px;pointer-events:none;
   background:radial-gradient(ellipse at var(--light-x) var(--light-y),#fff4d52c 0%,#fff1d30a 38%,#100a1c18 100%);
 }
-.realistic #deck .layer-0{box-shadow:var(--shadow-x) var(--shadow-y) 16px #080510bb}
+.realistic #deck .layer-0{box-shadow:1px 1px 0 #bda27b,2px 2px 0 #8c7458,var(--shadow-x) var(--shadow-y) 16px #080510bb}
 .brand{position:fixed;left:28px;top:25px;display:flex;align-items:center;gap:9px;color:#ddbd7e;pointer-events:none;user-select:none}
 .brand span{width:34px;height:34px;display:grid;place-items:center;border:1px solid #9c7c4d;border-radius:50%;font:29px Georgia,serif}
 .brand span svg{display:block;width:24px;height:24px}
