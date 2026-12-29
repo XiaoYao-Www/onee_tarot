@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 310">
+  <defs><pattern id="weave" width="24" height="24" patternUnits="userSpaceOnUse">
+    <path d="M12 0 24 12 12 24 0 12Z M12 5 19 12 12 19 5 12Z" fill="none" stroke="#a88755" stroke-width=".65" opacity=".65"/>
+    <circle cx="12" cy="12" r="1.2" fill="#c8a667"/>
+  </pattern></defs>
+  <rect width="180" height="310" rx="10" fill="#171831"/>
+  <rect x="7" y="7" width="166" height="296" rx="7" fill="url(#weave)" stroke="#b79960" stroke-width="1.3"/>
+  <rect x="13" y="13" width="154" height="284" rx="5" fill="#201c38" stroke="#c3a66b" stroke-width=".8"/>
+  <path d="M90 22 157 155 90 288 23 155Z" fill="url(#weave)" stroke="#c8a86c" stroke-width="1.3"/>
+  <path d="M90 35 150 155 90 275 30 155Z" fill="#201c38" stroke="#a88c59"/>
+  <g fill="none" stroke="#c9aa71">
+    <circle cx="90" cy="155" r="47" stroke-width="1.4"/><circle cx="90" cy="155" r="41" stroke-width=".7"/>
+    <circle cx="90" cy="155" r="32" stroke-width=".7"/>
+    <path d="M90 103 96 143 127 155 96 162 90 207 83 162 53 155 83 146Z" fill="#c9aa71"/>
+    <path d="M90 119 93 151 112 155 93 158 90 190 87 158 68 155 87 151Z" fill="#28203a"/>
+    <path d="M90 47v40m-10-20h20 M90 223v40m-10-20h20" stroke-width="1.2"/>
+    <path d="m90 56 4 11-4 11-4-11Zm0 176 4 11-4 11-4-11Z" fill="#c9aa71"/>
+  </g>
+  <g fill="#c9aa71"><circle cx="24" cy="28" r="2"/><circle cx="156" cy="28" r="2"/><circle cx="24" cy="282" r="2"/><circle cx="156" cy="282" r="2"/></g>
+</svg>

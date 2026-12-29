@@ -1,0 +1,522 @@
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const viewport=$('viewport'), world=$('world'), cardRoot=$('cards');
+  const W=148, H=255, BACK='back.svg', clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const catalog=window.TAROT_CARDS;
+  let deck=[], cards=[], nextZ=3, camera={x:0,y:0,zoom:1};
+  const defaultPlace=()=>({x:W+36,y:0});
+  let lastPlace=defaultPlace();
+  let menuOpen=false, toastTimer, saveTimer, clickTimer, pendingClick=null;
+  const shuffled = () => {
+    const a=catalog.map((_,i)=>i);
+    for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+    return a;
+  };
+  function toast(message) {
+    $('toast').textContent=message; $('toast').classList.add('show');
+    clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2200);
+  }
+  function cameraPaint() {
+    const x=innerWidth/2-camera.x*camera.zoom, y=innerHeight/2-camera.y*camera.zoom;
+    world.style.transform='translate('+x+'px,'+y+'px) scale('+camera.zoom+')';
+    viewport.style.backgroundPosition=x+'px '+y+'px';
+    viewport.style.setProperty('--star-x',x+'px');
+    viewport.style.setProperty('--star-y',y+'px');
+  }
+  function point(x,y) {
+    return {x:(x-innerWidth/2)/camera.zoom+camera.x,y:(y-innerHeight/2)/camera.zoom+camera.y};
+  }
+  function zoomAt(x,y,zoom) {
+    const p=point(x,y);
+    camera.zoom=clamp(zoom,.25,3.5);
+    camera.x=p.x-(x-innerWidth/2)/camera.zoom;
+    camera.y=p.y-(y-innerHeight/2)/camera.zoom;
+    cameraPaint();
+  }
+  let centerRun=0;
+  function centerView() {
+    const run=++centerRun,fromX=camera.x,fromY=camera.y;
+    if(!window.requestAnimationFrame||matchMedia('(prefers-reduced-motion: reduce)').matches||
+      (fromX===0&&fromY===0)){
+      camera.x=0;camera.y=0;cameraPaint();saveSoon();return;
+    }
+    let start;
+    function frame(time) {
+      if(run!==centerRun)return;
+      if(start===undefined)start=time;
+      const t=clamp((time-start)/480,0,1),ease=1-Math.pow(1-t,3);
+      camera.x=fromX*(1-ease);camera.y=fromY*(1-ease);cameraPaint();
+      if(t<1)window.requestAnimationFrame(frame);
+      else saveSoon();
+    }
+    window.requestAnimationFrame(frame);
+  }
+  function paintCard(el,c) {
+    el.style.left=c.x+'px';el.style.top=c.y+'px';el.style.zIndex=c.z;
+    el.classList.toggle('reversed',c.up&&c.rev);
+    const src=c.up?catalog[c.id].src:BACK;
+    if(el.firstElementChild.getAttribute('src')!==src) el.firstElementChild.src=src;
+    el.setAttribute('aria-label',c.up?catalog[c.id].name+(c.rev?'，逆位':''):'未翻開牌卡');
+  }
+  function appendCard(c,i) {
+      const el=document.createElement('div');
+      el.className='table-card';el.dataset.card=i;el.tabIndex=0;el.setAttribute('role','button');
+      const img=document.createElement('img');img.alt='';img.draggable=false;el.append(img);
+      paintCard(el,c);cardRoot.append(el);
+      el.addEventListener('keydown',e=>{
+        if(e.key==='Enter'){e.preventDefault();inspect(i);}
+        if(e.key===' '){e.preventDefault();flip(i);}
+      });
+  }
+  function updateDeck() {
+    $('deck').hidden=deck.length===0;
+    $('deckLabel').hidden=deck.length===0;
+    $('remaining').textContent=deck.length+' CARDS';
+    const thickness=$('deckThickness');
+    thickness.replaceChildren();
+    // The visible edges thin one at a time over the final twelve cards.
+    const edges=Math.min(11,Math.max(0,deck.length-1));
+    const top=11-edges;
+    $('deck').style.setProperty('--deck-top','translate('+(top*1.35)+'px,'+(top*1.45)+'px)');
+    for(let i=edges;i>=1;i--){
+      const edge=document.createElement('div');
+      edge.className='deck-layer deck-edge';
+      const level=top+i;
+      edge.style.transform='translate('+(level*1.35)+'px,'+(level*1.45)+'px) rotate('+(level*.14)+'deg)';
+      thickness.append(edge);
+    }
+  }
+  function renderCards() {
+    cardRoot.replaceChildren();cards.forEach(appendCard);updateDeck();
+  }
+  function elementFor(i){return cardRoot.querySelector('[data-card="'+i+'"]');}
+  function raise(i) {
+    const c=cards[i];if(!c)return;
+    c.z=nextZ++;paintCard(elementFor(i),c);
+  }
+  function settleFlip(i) {
+    const el=elementFor(i);
+    if(!el||!cards[i])return;
+    clearTimeout(el._flipTimer);el._flipAnim?.cancel();
+    el._flipAnim=null;paintCard(el,cards[i]);
+  }
+  function flip(i) {
+    if(!cards[i])return;
+    settleFlip(i);
+    const el=elementFor(i);
+    const img=el?.firstElementChild, oldSrc=img?.getAttribute('src');
+    const card=cards[i],wasUp=card.up;
+    card.up=!card.up;raise(i);saveSoon();
+    if(el?.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      clearTimeout(el._flipTimer);el._flipAnim?.cancel();
+      img.setAttribute('src',oldSrc);
+      // Keep the old face and orientation until the card is edge-on.
+      el.classList.toggle('reversed',wasUp&&card.rev);
+      el._flipAnim=el.animate([
+        {transform:'perspective(900px) rotateY(0deg)'},
+        {transform:'perspective(900px) rotateY(90deg)',offset:.5},
+        {transform:'perspective(900px) rotateY(0deg)'}],
+        {duration:400,easing:'ease-in-out'});
+      el._flipTimer=setTimeout(()=>{if(cards[i]===card)paintCard(el,card);},200);
+    }
+  }
+  function drawAt() {
+    if(!deck.length)return;
+    const p=lastPlace;
+    let x=p.x-W/2,y=p.y-H/2;
+    if(cards.some(c=>p.x>=c.x&&p.x<=c.x+W&&p.y>=c.y&&p.y<=c.y+H)){
+      x+=24;
+      while(cards.some(c=>Math.abs(c.x-x)<18&&Math.abs(c.y-y)<24))x+=24;
+    }
+    const c={id:deck.pop(),x,y,
+      up:false,rev:Math.random()<.3,z:nextZ++};
+    cards.push(c);appendCard(c,cards.length-1);updateDeck();saveSoon();
+    const el=elementFor(cards.length-1);
+    if(el?.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const sourceLevel=11-Math.min(11,deck.length);
+      el.animate([
+        {transform:'translate('+(-W/2+sourceLevel*1.35-c.x)+'px,'+(-H/2+sourceLevel*1.45-c.y)+'px) rotate(-8deg) scale(.92)',opacity:.65},
+        {transform:'translate(0,0) rotate(0deg) scale(1)',opacity:1}],
+        {duration:480,easing:'cubic-bezier(.18,.8,.25,1)'});
+    }
+  }
+  function setMenu(open) {
+    menuOpen=open;$('menu').hidden=!open;
+    $('toggleMenu').setAttribute('aria-expanded',String(open));
+    $('toggleMenu').setAttribute('aria-label',open?'收攏牌桌工具':'展開牌桌工具');
+  }
+  $('toggleMenu').onclick=()=>setMenu(!menuOpen);
+  $('center').onclick=()=>{setMenu(false);centerView();};
+  let shuffling=false;
+  const motionOK=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  async function finishAnimation(animation) {
+    try{await animation.finished;}catch{/* An interrupted animation can be safely discarded. */}
+  }
+  $('shuffle').onclick=async()=>{
+    if(shuffling)return;
+    shuffling=true;clearClick();setMenu(false);
+    viewport.inert=true;document.querySelector('.floating').inert=true;
+    try{
+      const entries=cards.map((c,i)=>({c,el:elementFor(i)}));
+      if(motionOK()&&entries.length&&entries[0].el?.animate){
+        // Turn visible faces over before any card travels back to the deck.
+        await Promise.all(entries.map(async({c,el})=>{
+          clearTimeout(el._flipTimer);el._flipAnim?.cancel();paintCard(el,c);
+          if(!c.up)return;
+          const turn=el.animate([{transform:'perspective(900px) rotateY(0deg)'},
+            {transform:'perspective(900px) rotateY(90deg)'}],{duration:170,fill:'forwards',easing:'ease-in'});
+          await finishAnimation(turn);
+          c.up=false;paintCard(el,c);turn.cancel();
+          await finishAnimation(el.animate([{transform:'perspective(900px) rotateY(-90deg)'},
+            {transform:'perspective(900px) rotateY(0deg)'}],{duration:190,easing:'ease-out'}));
+        }));
+        $('deck').hidden=false;
+        await Promise.all(entries.sort((a,b)=>a.c.z-b.c.z).map(async({c,el},i)=>{
+          el.style.zIndex=nextZ+i;
+          const dx=-W/2-c.x,dy=-H/2-c.y;
+          await finishAnimation(el.animate([
+            {transform:'translate(0,0) rotate(0deg) scale(1)',opacity:1},
+            {transform:'translate('+dx+'px,'+dy+'px) rotate('+((i%3)-1)*2+'deg) scale(.98)',opacity:1}],
+            {duration:520,delay:Math.min(480,i*30),fill:'forwards',easing:'cubic-bezier(.45,0,.2,1)'}));
+        }));
+      }
+    }finally{
+      deck=shuffled();cards=[];nextZ=3;lastPlace=defaultPlace();renderCards();
+      viewport.inert=false;document.querySelector('.floating').inert=false;shuffling=false;
+      centerView();saveSoon();toast('Deck shuffled');
+    }
+  };
+  $('share').onclick=async()=>{
+    saveNow();
+    try{await navigator.clipboard.writeText(location.href);toast('分享網址已複製');}
+    catch{toast('請從網址列複製分享網址');}
+    setMenu(false);
+  };
+  function encode() {
+    const data=[1,deck,cards.map(c=>[c.id,Math.round(c.x),Math.round(c.y),+c.up,+c.rev,c.z]),
+      [Math.round(camera.x),Math.round(camera.y),+camera.zoom.toFixed(3)],
+      [Math.round(lastPlace.x),Math.round(lastPlace.y)]];
+    return btoa(JSON.stringify(data)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function saveNow() {
+    clearTimeout(saveTimer);
+    try{
+      const url=new URL(location.href);url.searchParams.set('key',encode());
+      history.replaceState(null,'',url);
+    }catch{ /* Some file viewers do not allow address changes. */ }
+  }
+  function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,250);}
+  function restore() {
+    try{
+      const key=new URL(location.href).searchParams.get('key');if(!key)return false;
+      const raw=key.replace(/-/g,'+').replace(/_/g,'/');
+      const [version,d,cs,cam,place]=JSON.parse(atob(raw));
+      if(version!==1||!Array.isArray(d)||!Array.isArray(cs)||!Array.isArray(cam))return false;
+      const ids=[...d,...cs.map(c=>c[0])];
+      if(ids.length!==78||new Set(ids).size!==78||ids.some(i=>!Number.isInteger(i)||i<0||i>=78))return false;
+      if(cs.some(c=>!Array.isArray(c)||c.length!==6||![c[1],c[2],c[5]].every(Number.isFinite)))return false;
+      deck=d;cards=cs.map(c=>({id:c[0],x:c[1],y:c[2],up:!!c[3],rev:!!c[4],z:Math.max(3,Math.floor(c[5]))}));
+      nextZ=Math.max(3,...cards.map(c=>c.z+1));
+      if(cam.length===3&&cam.every(Number.isFinite))camera={x:cam[0],y:cam[1],zoom:clamp(cam[2],.25,3.5)};
+      if(Array.isArray(place)&&place.length===2&&place.every(Number.isFinite))lastPlace={x:place[0],y:place[1]};
+      return true;
+    }catch{return false;}
+  }
+  function clearClick(){clearTimeout(clickTimer);pendingClick=null;}
+  function cardTap(i,x,y) {
+    const now=Date.now();
+    if(pendingClick&&pendingClick.i===i&&now-pendingClick.time<320){
+      const previous=pendingClick;clearClick();
+      cards[i].up=previous.up;cards[i].z=previous.z;settleFlip(i);saveSoon();
+      inspect(i);return;
+    }
+    clearClick();
+    pendingClick={i,time:now,up:cards[i].up,z:cards[i].z};
+    flip(i);
+    clickTimer=setTimeout(()=>{pendingClick=null;},320);
+  }
+  const pointers=new Map();
+  let gesture=null, pinch=null;
+  function pinchInfo(map) {
+    const [a,b]=[...map.values()];
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,dist:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+  }
+  viewport.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    centerRun++;
+    e.preventDefault();
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    viewport.setPointerCapture(e.pointerId);
+    if(pointers.size===2){
+      clearClick();
+      if(gesture?.moved&&gesture.type==='card'){
+        elementFor(gesture.i)?.classList.remove('held');raise(gesture.i);saveSoon();
+      }
+      gesture=null;pinch=pinchInfo(pointers);return;
+    }
+    if(pointers.size!==1)return;
+    const cardEl=e.target.closest('.table-card');
+    const i=cardEl?Number(cardEl.dataset.card):-1;
+    const type=cardEl?'card':e.target.closest('#deck')?'deck':'table';
+    const p=point(e.clientX,e.clientY);
+    gesture={id:e.pointerId,type,i,x:e.clientX,y:e.clientY,cx:camera.x,cy:camera.y,
+      ox:i>=0?cards[i].x:0,oy:i>=0?cards[i].y:0,moved:false,p};
+  });
+  viewport.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch&&pointers.size>=2){
+      const n=pinchInfo(pointers);
+      zoomAt(pinch.x,pinch.y,camera.zoom*n.dist/pinch.dist);
+      camera.x-=(n.x-pinch.x)/camera.zoom;camera.y-=(n.y-pinch.y)/camera.zoom;
+      pinch=n;cameraPaint();return;
+    }
+    if(!gesture||gesture.id!==e.pointerId)return;
+    const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(!g.moved){
+      if(Math.hypot(dx,dy)<4)return;
+      g.moved=true;clearClick();
+      if(g.type==='card'){settleFlip(g.i);raise(g.i);elementFor(g.i).classList.add('held');}
+    }
+    if(g.type==='card'){
+      const c=cards[g.i];c.x=g.ox+dx/camera.zoom;c.y=g.oy+dy/camera.zoom;
+      paintCard(elementFor(g.i),c);
+    } else if(g.type==='table'){
+      camera.x=g.cx-dx/camera.zoom;camera.y=g.cy-dy/camera.zoom;cameraPaint();
+    }
+  });
+  function pointerEnd(e) {
+    if(!pointers.has(e.pointerId))return;
+    pointers.delete(e.pointerId);
+    if(pinch){if(pointers.size<2){pinch=null;gesture=null;saveSoon();}return;}
+    const g=gesture;if(!g||g.id!==e.pointerId)return;
+    gesture=null;
+    if(g.moved){
+      if(g.type==='card'){elementFor(g.i)?.classList.remove('held');raise(g.i);}
+      if(g.type!=='deck'&&e.type!=='pointercancel')lastPlace=point(e.clientX,e.clientY);
+      saveSoon();return;
+    }
+    if(e.type==='pointercancel')return;
+    if(g.type==='deck')drawAt();
+    else {
+      lastPlace=point(e.clientX,e.clientY);saveSoon();
+      if(g.type==='card')cardTap(g.i,e.clientX,e.clientY);
+      else {clearClick();if(menuOpen)setMenu(false);}
+    }
+  }
+  viewport.addEventListener('pointerup',pointerEnd);
+  viewport.addEventListener('pointercancel',pointerEnd);
+  viewport.addEventListener('wheel',e=>{
+    e.preventDefault();clearClick();centerRun++;
+    zoomAt(e.clientX,e.clientY,camera.zoom*Math.exp(-e.deltaY*.0015));saveSoon();
+  },{passive:false});
+  $('deck').addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();drawAt();}
+  });
+  let inspectionId=-1, rx=0, ry=0, inspectZoom=1, panX=0, panY=0, idleTimer, inspectTapTime=0;
+  const inspectPointers=new Map();
+  function inspect(i) {
+    if(!cards[i])return;
+    clearClick();settleFlip(i);setMenu(false);inspectionId=i;rx=0;ry=0;inspectZoom=1;panX=0;panY=0;inspectTapTime=0;
+    const c=cards[i], front=c.up?catalog[c.id].src:BACK, rear=c.up?BACK:catalog[c.id].src;
+    const makeFace=(src,back,rev)=>{
+      const face=document.createElement('div');face.className='inspect-face'+(back?' back':'');
+      const img=document.createElement('img');img.src=src;img.alt='';img.draggable=false;
+      if(rev)img.className='reversed';face.append(img);return face;
+    };
+    $('inspectCard').replaceChildren(makeFace(front,false,c.up&&c.rev),makeFace(rear,true,!c.up&&c.rev));
+    $('inspection').hidden=false;
+    viewport.inert=true;document.querySelector('.floating').inert=true;
+    $('inspection').setAttribute('aria-label',c.up?catalog[c.id].name+' 檢視':'牌背檢視');
+    $('inspectCard').style.transition='none';inspectPaint();
+    if(inspection.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      inspection.animate([{opacity:0},{opacity:1}],{duration:230,easing:'ease-out'});
+      $('inspectStage').animate([{transform:'translateY(16px) scale(.86)'},{transform:'translateY(0) scale(1)'}],
+        {duration:340,easing:'cubic-bezier(.18,.8,.25,1)'});
+    }
+    $('inspection').focus();
+  }
+  function inspectPaint() {
+    $('inspectCard').style.transform='translate('+panX+'px,'+panY+'px) scale('+inspectZoom+') rotateX('+rx+'deg) rotateY('+ry+'deg)';
+  }
+  function inspectZoomAt(x,y,zoom) {
+    const rect=$('inspectStage').getBoundingClientRect?.();
+    const cx=rect?rect.left+rect.width/2:innerWidth/2;
+    const cy=rect?rect.top+rect.height/2:innerHeight/2;
+    const next=clamp(zoom,.5,3.5),ratio=next/inspectZoom;
+    panX=x-cx-(x-cx-panX)*ratio;
+    panY=y-cy-(y-cy-panY)*ratio;
+    inspectZoom=next;
+  }
+  function returnIdle() {
+    clearTimeout(idleTimer);
+    idleTimer=setTimeout(()=>{
+      if(inspectPointers.size||inspectionId<0)return;
+      rx=Math.round(rx/360)*360;ry=Math.round(ry/360)*360;
+      panX=0;panY=0;inspectZoom=1;
+      $('inspectCard').style.transition='transform 1.4s cubic-bezier(.2,.7,.2,1)';inspectPaint();
+    },1200);
+  }
+  function closeInspect() {
+    if(inspectionId<0)return;
+    const i=inspectionId;inspectionId=-1;clearTimeout(idleTimer);inspectPointers.clear();
+    const finish=()=>{
+      $('inspection').hidden=true;viewport.inert=false;document.querySelector('.floating').inert=false;
+      elementFor(i)?.focus({preventScroll:true});
+    };
+    if(inspection.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const animation=inspection.animate([{opacity:1},{opacity:0}],{duration:180,easing:'ease-in'});
+      animation.onfinish=finish;
+    }else finish();
+  }
+  const inspection=$('inspection');
+  inspection.tabIndex=-1;
+  inspection.addEventListener('pointerdown',e=>{
+    if(inspectionId<0)return;
+    if(e.button!==0&&e.button!==1)return;
+    const onCard=!!e.target.closest('#inspectCard');
+    if(!onCard&&inspectPointers.size===0&&inspectZoom<=1)return;
+    e.preventDefault();clearTimeout(idleTimer);
+    inspectPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,onCard,button:e.button,pan:e.button===1});
+    inspection.setPointerCapture(e.pointerId);
+    $('inspectCard').style.transition='none';
+    if(inspectPointers.size>1)inspectTapTime=0;
+  });
+  let inspectMoved=false;
+  inspection.addEventListener('pointermove',e=>{
+    const old=inspectPointers.get(e.pointerId);if(!old)return;
+    const before=inspectPointers.size>=2?pinchInfo(inspectPointers):null;
+    const dx=e.clientX-old.x,dy=e.clientY-old.y;
+    inspectPointers.set(e.pointerId,{...old,x:e.clientX,y:e.clientY});
+    if(Math.hypot(dx,dy)>1)inspectMoved=true;
+    if(before){
+      const after=pinchInfo(inspectPointers);
+      inspectZoomAt(before.x,before.y,inspectZoom*after.dist/before.dist);
+      panX+=after.x-before.x;panY+=after.y-before.y;
+    } else if(old.pan){panX+=dx;panY+=dy;}
+    else {ry+=dx*.85;rx-=dy*.85;}
+    inspectPaint();
+  });
+  inspection.addEventListener('wheel',e=>{
+    if(inspectionId<0)return;
+    e.preventDefault();
+    inspectZoomAt(e.clientX??innerWidth/2,e.clientY??innerHeight/2,inspectZoom*Math.exp(-e.deltaY*.0015));
+    $('inspectCard').style.transition='none';inspectPaint();returnIdle();
+  },{passive:false});
+  inspection.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
+  function inspectEnd(e) {
+    if(!inspectPointers.has(e.pointerId))return;
+    const pointer=inspectPointers.get(e.pointerId);inspectPointers.delete(e.pointerId);
+    if(!inspectPointers.size){
+      const now=Date.now();
+      if(!inspectMoved&&pointer.onCard&&pointer.button===0&&e.type!=='pointercancel'){
+        if(now-inspectTapTime<320){closeInspect();inspectMoved=false;return;}
+        inspectTapTime=now;
+      }else inspectTapTime=0;
+      inspectMoved=false;returnIdle();
+    }
+  }
+  inspection.addEventListener('pointerup',inspectEnd);
+  inspection.addEventListener('pointercancel',inspectEnd);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){if(inspectionId>=0)closeInspect();else if(menuOpen)setMenu(false);}
+  });
+  document.addEventListener('pointerdown',e=>{
+    if(menuOpen&&!e.target.closest('.floating'))setMenu(false);
+  });
+  // A repeatable star tile is shared by the tabletop and image export.
+  const tile=document.createElement('canvas');tile.width=640;tile.height=640;
+  const tc=tile.getContext('2d');let seed=8192;
+  function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+  for(let i=0;i<245;i++){
+    const x=random()*640,y=random()*640,r=random()*1.05+.25;
+    tc.fillStyle=i%5===0?'rgba(229,192,126,.7)':'rgba(203,184,224,.55)';
+    tc.beginPath();tc.arc(x,y,r,0,Math.PI*2);tc.fill();
+    if(i%37===0){tc.strokeStyle='rgba(226,194,140,.55)';tc.lineWidth=.7;tc.beginPath();
+      tc.moveTo(x-4,y);tc.lineTo(x+4,y);tc.moveTo(x,y-4);tc.lineTo(x,y+4);tc.stroke();}
+  }
+  viewport.style.setProperty('--stars','url('+tile.toDataURL()+')');
+  const ticks=$('ticks');
+  for(let i=0;i<72;i++){
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1','300');line.setAttribute('y1','17');line.setAttribute('x2','300');
+    line.setAttribute('y2',i%3===0?'28':'22');line.setAttribute('stroke','currentColor');
+    line.setAttribute('transform','rotate('+i*5+' 300 300)');ticks.append(line);
+  }
+  function loadImage(src) {
+    return new Promise((resolve,reject)=>{
+      const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src;
+    });
+  }
+  function drawOrbit(ctx) {
+    ctx.save();ctx.translate(-380,-380);ctx.scale(760/600,760/600);
+    ctx.strokeStyle='rgba(198,161,106,.22)';ctx.lineWidth=.85;
+    [284,276,258,245,178,170].forEach(r=>{
+      ctx.setLineDash(r===258?[1,7]:r===170?[3,5]:[]);
+      ctx.beginPath();ctx.arc(300,300,r,0,Math.PI*2);ctx.stroke();
+    });
+    ctx.setLineDash([]);ctx.beginPath();
+    [[300,55,512,422,88,422],[300,545,88,178,512,178]].forEach(a=>{
+      ctx.moveTo(a[0],a[1]);ctx.lineTo(a[2],a[3]);ctx.lineTo(a[4],a[5]);ctx.closePath();
+    });ctx.stroke();
+    for(let i=0;i<72;i++){
+      const a=i*Math.PI/36, r=i%3===0?11:5;
+      ctx.beginPath();ctx.moveTo(300+283*Math.sin(a),300-283*Math.cos(a));
+      ctx.lineTo(300+(283-r)*Math.sin(a),300-(283-r)*Math.cos(a));ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawCardImage(ctx,img,x,y,rev=false) {
+    ctx.save();ctx.beginPath();ctx.roundRect(x,y,W,H,9);ctx.clip();
+    if(rev){ctx.translate(x+W/2,y+H/2);ctx.rotate(Math.PI);ctx.drawImage(img,-W/2,-H/2,W,H);}
+    else ctx.drawImage(img,x,y,W,H);
+    ctx.restore();
+  }
+  $('export').onclick=async()=>{
+    setMenu(false);toast('正在繪製牌桌圖片');
+    try{
+      const back=await loadImage(BACK);
+      const fronts=new Map();
+      await Promise.all(cards.filter(c=>c.up).map(async c=>fronts.set(c.id,await loadImage(catalog[c.id].src))));
+      let minX=-400,minY=-400,maxX=400,maxY=400;
+      cards.forEach(c=>{minX=Math.min(minX,c.x-35);minY=Math.min(minY,c.y-35);
+        maxX=Math.max(maxX,c.x+W+35);maxY=Math.max(maxY,c.y+H+35);});
+      minY-=76;
+      const width=maxX-minX,height=maxY-minY,scale=Math.min(2,4096/width,4096/height);
+      const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(width*scale));canvas.height=Math.max(1,Math.ceil(height*scale));
+      const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.translate(-minX,-minY);
+      const gradient=ctx.createRadialGradient(0,0,0,0,0,Math.max(width,height)*.75);
+      gradient.addColorStop(0,'#322245');gradient.addColorStop(.5,'#20172f');gradient.addColorStop(1,'#100d20');
+      ctx.fillStyle=gradient;ctx.fillRect(minX,minY,width,height);
+      ctx.fillStyle=ctx.createPattern(tile,'repeat');ctx.fillRect(minX,minY,width,height);
+      drawOrbit(ctx);
+      ctx.textAlign='left';ctx.fillStyle='#ddbd7e';ctx.font='500 22px Georgia, serif';
+      ctx.fillText('ONEE TAROT',minX+24,minY+32);
+      ctx.fillStyle='#b6a1bc';ctx.font='13px Georgia, serif';
+      ctx.fillText('Rider–Waite Tarot',minX+24,minY+52);
+      if(deck.length){
+        const edges=Math.min(11,Math.max(0,deck.length-1));
+        const top=11-edges;
+        for(let i=edges;i>=1;i--){
+          const level=top+i;
+          ctx.save();ctx.translate(level*1.35,level*1.45);ctx.rotate(level*.14*Math.PI/180);
+          ctx.beginPath();ctx.roundRect(-W/2,-H/2,W,H,9);
+          ctx.fillStyle='#806b54';ctx.fill();ctx.strokeStyle='#8c7455';ctx.lineWidth=1;ctx.stroke();ctx.restore();
+        }
+        drawCardImage(ctx,back,-W/2+top*1.35,-H/2+top*1.45);
+        ctx.fillStyle='#d8b77a';ctx.textAlign='center';ctx.font='19px Georgia, serif';ctx.fillText('RIDER–WAITE',0,180);
+        ctx.font='11px Georgia, serif';ctx.fillText(deck.length+' CARDS',0,199);
+      }
+      [...cards].sort((a,b)=>a.z-b.z).forEach(c=>drawCardImage(ctx,c.up?fronts.get(c.id):back,c.x,c.y,c.up&&c.rev));
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      if(!blob)throw new Error('Image export unavailable');
+      const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='onee-tarot.png';link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);toast('牌桌圖片已匯出');
+    }catch{toast('無法匯出圖片，請透過本機網頁伺服器開啟');}
+  };
+  if(!restore()){deck=shuffled();cards=[];}
+  renderCards();cameraPaint();saveSoon();
+  window.addEventListener('resize',cameraPaint);
+  window.addEventListener('pagehide',saveNow);
+})();

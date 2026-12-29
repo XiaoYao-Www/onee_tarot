@@ -1,0 +1,83 @@
+// Lightweight interaction checks using a minimal DOM stand-in.
+const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
+class Element {
+  constructor(id=''){this.id=id;this.style={setProperty(k,v){this[k]=v}};this.dataset={};this.children=[];this.events={};
+    this.classList={add(){},remove(){},toggle(){}};}
+  append(...els){this.children.push(...els);els.forEach(e=>e.parent=this);}
+  replaceChildren(...els){this.children=[];this.append(...els);}
+  get firstElementChild(){return this.children[0];}
+  setAttribute(k,v){this[k]=v;}
+  getAttribute(k){return this[k];}
+  addEventListener(k,f){(this.events[k]??=[]).push(f);}
+  emit(k,e){(this.events[k]||[]).forEach(f=>f(e));}
+  closest(s){if(s==='.table-card'&&this.className==='table-card')return this;
+    if(s==='#'+this.id)return this;return this.parent?.closest(s)||null;}
+  querySelector(s){const i=Number(s.match(/\d+/)?.[0]);return this.children.find(e=>Number(e.dataset.card)===i);}
+  setPointerCapture(){}
+  focus(){}
+  getContext(){return {beginPath(){},arc(){},fill(){},moveTo(){},lineTo(){},stroke(){}};}
+  toDataURL(){return 'data:image/png;base64,';}
+}
+const elements=new Map(), get=id=>{if(!elements.has(id))elements.set(id,new Element(id));return elements.get(id);};
+const documentEvents={};
+const document={getElementById:get,querySelector:()=>get('floating'),createElement:()=>new Element(),createElementNS:()=>new Element(),
+  addEventListener(k,f){(documentEvents[k]??=[]).push(f);}};
+let href='http://localhost:8000/';
+const location={get href(){return href;}}, history={replaceState(a,b,url){href=String(url);}};
+const ctx={window:{addEventListener(){}},document,location,history,URL,Math,Date,Map,Set,Number,JSON,
+  btoa,atob,setTimeout,clearTimeout,innerWidth:1200,innerHeight:800,matchMedia:()=>({matches:true})};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync('cards.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('app.js','utf8'),ctx);
+function pointer(type,target,x,y,id=1){
+  get('viewport').emit(type,{target,clientX:x,clientY:y,pointerId:id,button:0,preventDefault(){}});
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{
+  pointer('pointerdown',get('deck'),600,400);pointer('pointerup',get('deck'),600,400);
+  assert.equal(get('cards').children.length,1,'draw one');
+  let card=get('cards').children[0];
+  pointer('pointerdown',card,605,405);pointer('pointerup',card,605,405);
+  assert.match(card.firstElementChild.src,/cards\//,'flip starts immediately');
+  await sleep(350);
+  assert.match(card.firstElementChild.src,/cards\//,'flip face up');
+  pointer('pointerdown',card,605,405);pointer('pointerup',card,605,405);
+  pointer('pointerdown',card,605,405);pointer('pointerup',card,605,405);
+  assert.equal(get('inspection').hidden,false,'double tap opens inspection');
+  assert.equal(get('viewport').inert,true,'inspection blocks table input');
+  get('inspection').emit('wheel',{deltaY:-200,preventDefault(){}});
+  assert.match(get('inspectCard').style.transform,/scale\(1\./,'wheel zooms inspection');
+  const inspectEvent={target:get('inspectCard'),pointerId:3,button:1,clientX:600,clientY:400,preventDefault(){}};
+  get('inspection').emit('pointerdown',inspectEvent);
+  get('inspection').emit('pointermove',{...inspectEvent,clientX:640,clientY:370});
+  assert.match(get('inspectCard').style.transform,/translate\(40px,-30px\)/,'zoomed inspection pans');
+  get('inspection').emit('pointerup',inspectEvent);
+  const rotateEvent={...inspectEvent,button:0};
+  get('inspection').emit('pointerdown',rotateEvent);
+  get('inspection').emit('pointermove',{...rotateEvent,clientX:630,clientY:420});
+  assert.match(get('inspectCard').style.transform,/rotateY\(25.5deg\)/,'left drag rotates');
+  get('inspection').emit('pointerup',rotateEvent);
+  await sleep(1300);
+  assert.match(get('inspectCard').style.transform,/translate\(0px,0px\) scale\(1\)/,'idle recenters and resets zoom');
+  documentEvents.keydown.forEach(f=>f({key:'Escape'}));
+  assert.equal(get('inspection').hidden,true,'escape closes inspection');
+  get('shuffle').onclick();
+  assert.equal(get('cards').children.length,0,'shuffle returns cards');
+  pointer('pointerdown',get('deck'),600,400);pointer('pointerup',get('deck'),600,400);
+  card=get('cards').children[0];
+  pointer('pointerdown',card,605,405);
+  pointer('pointermove',card,705,455);pointer('pointerup',card,705,455);
+  await sleep(300);
+  const key=new URL(href).searchParams.get('key');
+  assert.ok(key,'share state saved');
+  const state=JSON.parse(Buffer.from(key,'base64url').toString());
+  assert.equal(state[1].length,77,'remaining deck saved');
+  assert.equal(state[2][0][1],210,'dragged x saved without waiting');
+  assert.equal(state[2][0][2],-77,'dragged y saved without waiting');
+  pointer('pointerdown',get('viewport'),1000,650);pointer('pointerup',get('viewport'),1000,650);
+  pointer('pointerdown',get('deck'),600,400);pointer('pointerup',get('deck'),600,400);
+  const dealt=get('cards').children[1];
+  assert.equal(dealt.style.left,'326px','card center aligns with last table click');
+  assert.equal(dealt.style.top,'122.5px','deck click does not change placement');
+  console.log('Interaction checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});

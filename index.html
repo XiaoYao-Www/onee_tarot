@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#100e20">
+  <title>ONEE TAROT · Rider–Waite Tarot</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="viewport" aria-label="無限塔羅牌桌">
+    <div id="world">
+      <div class="astrolabe" aria-hidden="true">
+        <svg viewBox="0 0 600 600">
+          <g fill="none" stroke="currentColor">
+            <circle cx="300" cy="300" r="284"/><circle cx="300" cy="300" r="276"/>
+            <circle cx="300" cy="300" r="258" stroke-dasharray="1 7"/>
+            <circle cx="300" cy="300" r="245"/><circle cx="300" cy="300" r="178"/>
+            <circle cx="300" cy="300" r="170" stroke-dasharray="3 5"/>
+            <path d="M300 55 512 422 88 422Z M300 545 88 178 512 178Z"/>
+            <path d="M55 300h490 M300 55v490 M127 127l346 346 M127 473l346-346" opacity=".55"/>
+          </g>
+          <g id="ticks" fill="currentColor"></g>
+        </svg>
+      </div>
+      <div id="deck" role="button" tabindex="0" aria-label="未翻開牌堆，點擊抽一張牌">
+        <div id="deckThickness" aria-hidden="true"></div>
+        <div class="deck-layer layer-0"><img src="back.svg" alt=""></div>
+      </div>
+      <div id="deckLabel" aria-hidden="true"><strong>RIDER–WAITE</strong><span id="remaining">78 CARDS</span></div>
+      <div id="cards"></div>
+    </div>
+  </main>
+  <div class="brand" aria-hidden="true"><span><svg viewBox="0 0 32 32"><path d="M16 3 19 13 29 16 19 19 16 29 13 19 3 16 13 13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><div><b>ONEE TAROT</b><small>Rider–Waite Tarot</small></div></div>
+  <div class="floating">
+    <div id="menu" hidden>
+      <div class="menu-title">牌桌工具</div>
+      <button id="shuffle"><i>⤨</i><span>洗牌回牌堆</span></button>
+      <button id="center"><i>◎</i><span>牌桌置中</span></button>
+      <button id="export"><i>▧</i><span>匯出牌桌圖片</span></button>
+      <button id="share"><i>↗</i><span>複製分享網址</span></button>
+      <div class="menu-help">單擊翻面 · 雙擊檢視<br>拖曳牌卡或移動桌面<br>滾輪／雙指縮放</div>
+    </div>
+    <button id="toggleMenu" aria-label="展開牌桌工具" aria-expanded="false">✧</button>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="inspection" hidden role="dialog" aria-modal="true" aria-label="卡牌檢視">
+    <div id="inspectStage"><div id="inspectCard"></div></div>
+    <div id="inspectHint">單指旋轉 · 雙指縮放與平移 · 雙擊退出</div>
+  </div>
+  <script src="cards.js"></script><script src="app.js"></script>
+</body>
+</html>
