@@ -21,6 +21,29 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);o
 #deckLabel strong{font:500 19px Georgia,serif;letter-spacing:4px}
 #remaining{font:10px Georgia,serif;letter-spacing:2.2px;color:#b6a1bc}
 #cards{position:absolute;left:0;top:0;pointer-events:none}
+#markers{position:absolute;left:0;top:0;pointer-events:none}
+.table-marker{position:absolute;width:48px;height:48px;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;cursor:grab}
+.marker-symbol{position:absolute;inset:0;display:grid;place-items:center;color:#f4d79a;background:radial-gradient(circle,#49335ce8,#21182ee8);border:1px solid #d6b476;border-radius:50%;box-shadow:0 0 15px #caa46966,inset 0 0 0 3px #30213e,inset 0 0 0 4px #a18555;font:600 24px Georgia,serif;pointer-events:none}
+.table-marker.group .marker-symbol{border-radius:9px;font-size:21px;background:radial-gradient(circle,#573b69ed,#271b36ed);box-shadow:0 0 15px #ae83cf66,inset 0 0 0 3px #30213e,inset 0 0 0 4px #a18555}
+.table-marker.appearing .marker-symbol{animation:markerForm .65s ease-out both}
+.table-marker.dissolving{pointer-events:none}
+.table-marker.dissolving .marker-symbol{animation:markerFade .65s ease-in both}
+.mist-mote{position:absolute;left:50%;top:50%;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle,#e7c88caa,#ab87d355 45%,transparent 72%);filter:blur(3px);pointer-events:none;opacity:0}
+.appearing .mist-mote{animation:mistIn .65s var(--delay) ease-out both}
+.dissolving .mist-mote{animation:mistOut .65s var(--delay) ease-out both}
+@keyframes markerForm{from{opacity:0;transform:scale(1.45);filter:blur(9px)}to{opacity:1;transform:scale(1);filter:blur(0)}}
+@keyframes markerFade{from{opacity:1;transform:scale(1);filter:blur(0)}to{opacity:0;transform:scale(1.45);filter:blur(10px)}}
+@keyframes mistIn{from{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.8)}40%{opacity:.7}to{opacity:0;transform:translate(0,0) scale(.3)}}
+@keyframes mistOut{from{opacity:0;transform:translate(0,0) scale(.4)}25%{opacity:.8}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(2)}}
+#markerMenu{position:fixed;z-index:110;width:242px;padding:12px;border:1px solid #886e59;border-radius:17px;background:#251a35f5;box-shadow:0 10px 30px #080511aa;backdrop-filter:blur(12px)}
+#markerMenu:after{content:"";position:absolute;width:12px;height:12px;left:var(--bubble-tip,50%);bottom:-7px;transform:translateX(-50%) rotate(45deg);background:#251a35;border-right:1px solid #886e59;border-bottom:1px solid #886e59}
+#markerMenu.below:after{top:-7px;bottom:auto;transform:translateX(-50%) rotate(225deg)}
+.marker-menu-title{color:var(--gold);font-size:12px;letter-spacing:1px;margin:0 0 9px}
+.marker-options{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.marker-options button{height:32px;padding:0;border:1px solid #796344;border-radius:50%;background:#352642;color:#f2d59c;font:600 16px Georgia,serif}
+.marker-options button.group{border-radius:7px;font-size:13px;background:#442d50}
+.marker-option-title{grid-column:1/-1;color:#bba7c8;font-size:10px;line-height:1;margin-top:2px}
+.marker-options button:hover{background:#62476a}
 .table-card{position:absolute;width:var(--cw);height:var(--ch);pointer-events:auto;cursor:pointer;touch-action:none}
 .table-card img{border-radius:9px;box-shadow:0 8px 18px #0805129c}
 .table-card.reversed img{transform:rotate(180deg)}

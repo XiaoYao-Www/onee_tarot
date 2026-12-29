@@ -5,12 +5,14 @@ class Element {
     this.classList={add(){},remove(){},toggle(){}};}
   append(...els){this.children.push(...els);els.forEach(e=>e.parent=this);}
   replaceChildren(...els){this.children=[];this.append(...els);}
+  remove(){if(this.parent)this.parent.children=this.parent.children.filter(e=>e!==this);}
   get firstElementChild(){return this.children[0];}
   setAttribute(k,v){this[k]=v;}
   getAttribute(k){return this[k];}
   addEventListener(k,f){(this.events[k]??=[]).push(f);}
   emit(k,e){(this.events[k]||[]).forEach(f=>f(e));}
   closest(s){if(s==='.table-card'&&this.className==='table-card')return this;
+    if(s==='.table-marker'&&this.className?.startsWith('table-marker'))return this;
     if(s==='#'+this.id)return this;return this.parent?.closest(s)||null;}
   querySelector(s){const i=Number(s.match(/\d+/)?.[0]);return this.children.find(e=>Number(e.dataset.card)===i);}
   setPointerCapture(){}
@@ -71,13 +73,35 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const key=new URL(href).searchParams.get('key');
   assert.ok(key,'share state saved');
   const state=JSON.parse(Buffer.from(key,'base64url').toString());
-  assert.equal(state[1].length,77,'remaining deck saved');
-  assert.equal(state[2][0][1],210,'dragged x saved without waiting');
-  assert.equal(state[2][0][2],-77,'dragged y saved without waiting');
+  assert.equal(state[2][0],'rw','deck type saved');
+  assert.equal(typeof state[2][1],'number','shuffle seed replaces full deck');
+  assert.equal(state[3].length,1,'only placed items are saved');
+  assert.equal(state[3][0][1],284,'dragged center x saved without waiting');
+  assert.equal(state[3][0][2],50,'dragged center y saved without waiting');
   pointer('pointerdown',get('viewport'),1000,650);pointer('pointerup',get('viewport'),1000,650);
   pointer('pointerdown',get('deck'),600,400);pointer('pointerup',get('deck'),600,400);
   const dealt=get('cards').children[1];
   assert.equal(dealt.style.left,'326px','card center aligns with last table click');
   assert.equal(dealt.style.top,'122.5px','deck click does not change placement');
+  pointer('pointerdown',get('viewport'),800,300);pointer('pointerup',get('viewport'),800,300);
+  pointer('pointerdown',get('viewport'),800,300);pointer('pointerup',get('viewport'),800,300);
+  assert.equal(get('markerMenu').hidden,false,'double click opens marker menu');
+  get('markerOptions').children[1].onclick();
+  const marker=get('markers').children[0];
+  assert.ok(marker,'marker created');
+  pointer('pointerdown',marker,800,300);pointer('pointermove',marker,850,320);pointer('pointerup',marker,850,320);
+  await sleep(300);
+  const withMarker=JSON.parse(Buffer.from(new URL(href).searchParams.get('key'),'base64url').toString());
+  const savedUrl=href;
+  assert.deepEqual(withMarker[3].find(item=>item[0]==='n1'),['n1',250,-80,0],'marker position saved in URL');
+  pointer('pointerdown',marker,850,320);pointer('pointerup',marker,850,320);
+  pointer('pointerdown',marker,850,320);pointer('pointerup',marker,850,320);
+  await sleep(300);
+  const removed=JSON.parse(Buffer.from(new URL(href).searchParams.get('key'),'base64url').toString());
+  assert.equal(removed[3].filter(item=>typeof item[0]==='string').length,0,'removed marker is absent from URL');
+  href=savedUrl;elements.clear();
+  vm.runInContext(fs.readFileSync('app.js','utf8'),ctx);
+  assert.equal(get('cards').children.length,2,'ordered cards restored');
+  assert.equal(get('markers').children.length,1,'marker restored');
   console.log('Interaction checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

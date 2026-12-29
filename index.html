@@ -29,6 +29,7 @@
       </div>
       <div id="deckLabel" aria-hidden="true"><strong>RIDER–WAITE</strong><span id="remaining">78 CARDS</span></div>
       <div id="cards"></div>
+      <div id="markers"></div>
     </div>
   </main>
   <div class="brand" aria-hidden="true"><span><svg viewBox="0 0 32 32"><path d="M16 3 19 13 29 16 19 19 16 29 13 19 3 16 13 13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><div><b>ONEE TAROT</b><small>Rider–Waite Tarot</small></div></div>
@@ -44,6 +45,10 @@
     <button id="toggleMenu" aria-label="展開牌桌工具" aria-expanded="false">✧</button>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <div id="markerMenu" hidden aria-label="放置標示物">
+    <div class="marker-menu-title">放置標示物</div>
+    <div class="marker-options" id="markerOptions"></div>
+  </div>
   <div id="inspection" hidden role="dialog" aria-modal="true" aria-label="卡牌檢視">
     <div id="inspectStage"><div id="inspectCard"></div></div>
     <div id="inspectHint">單指旋轉 · 雙指縮放與平移 · 雙擊退出</div>
