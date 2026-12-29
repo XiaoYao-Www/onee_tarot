@@ -636,23 +636,28 @@
       const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src;
     });
   }
-  function drawOrbit(ctx) {
-    ctx.save();ctx.translate(-380,-380);ctx.scale(760/600,760/600);
-    ctx.strokeStyle='rgba(198,161,106,.22)';ctx.lineWidth=.85;
-    [284,276,258,245,178,170].forEach(r=>{
-      ctx.setLineDash(r===258?[1,7]:r===170?[3,5]:[]);
-      ctx.beginPath();ctx.arc(300,300,r,0,Math.PI*2);ctx.stroke();
-    });
-    ctx.setLineDash([]);ctx.beginPath();
-    [[300,55,512,422,88,422],[300,545,88,178,512,178]].forEach(a=>{
-      ctx.moveTo(a[0],a[1]);ctx.lineTo(a[2],a[3]);ctx.lineTo(a[4],a[5]);ctx.closePath();
-    });ctx.stroke();
-    for(let i=0;i<72;i++){
-      const a=i*Math.PI/36, r=i%3===0?11:5;
-      ctx.beginPath();ctx.moveTo(300+283*Math.sin(a),300-283*Math.cos(a));
-      ctx.lineTo(300+(283-r)*Math.sin(a),300-(283-r)*Math.cos(a));ctx.stroke();
+  function exportLayout() {
+    const rects=[
+      ...cards.map(c=>({left:c.x,top:c.y,right:c.x+W,bottom:c.y+H})),
+      ...[...markers.values()].map(m=>({left:m.x-24,top:m.y-24,right:m.x+24,bottom:m.y+24}))
+    ];
+    const deckRect={left:-W/2,top:-H/2,right:W/2+16,bottom:H/2+16};
+    const bounds=list=>({left:Math.min(...list.map(r=>r.left)),top:Math.min(...list.map(r=>r.top)),
+      right:Math.max(...list.map(r=>r.right)),bottom:Math.max(...list.map(r=>r.bottom))});
+    const area=r=>Math.max(1,r.right-r.left)*Math.max(1,r.bottom-r.top);
+    let includeDeck=deck.length>0;
+    if(includeDeck&&rects.length){
+      const content=bounds(rects),combined=bounds([...rects,deckRect]);
+      const dx=Math.max(0,content.left-deckRect.right,deckRect.left-content.right);
+      const dy=Math.max(0,content.top-deckRect.bottom,deckRect.top-content.bottom);
+      // A distant or disproportionately large deck should not dominate the composition.
+      includeDeck=area(combined)/area(content)<=1.6&&Math.hypot(dx,dy)<=W*.8;
     }
-    ctx.restore();
+    if(includeDeck)rects.push({...deckRect,bottom:Math.max(deckRect.bottom,205)});
+    const b=rects.length?bounds(rects):{left:-160,top:-120,right:160,bottom:120};
+    const cx=(b.left+b.right)/2,cy=(b.top+b.bottom)/2;
+    const width=Math.max(320,b.right-b.left+64),height=Math.max(240,b.bottom-b.top+64);
+    return {includeDeck,minX:cx-width/2,minY:cy-height/2-76,maxX:cx+width/2,maxY:cy+height/2};
   }
   function drawCardImage(ctx,img,x,y,rev=false) {
     ctx.save();ctx.beginPath();ctx.roundRect(x,y,W,H,9);ctx.clip();
@@ -675,28 +680,23 @@
   $('export').onclick=async()=>{
     setMenu(false);toast('正在繪製牌桌圖片');
     try{
-      const back=await loadImage(BACK);
+      const {includeDeck,minX,minY,maxX,maxY}=exportLayout();
+      const back=includeDeck||cards.some(c=>!c.up)?await loadImage(BACK):null;
       const fronts=new Map();
       await Promise.all(cards.filter(c=>c.up).map(async c=>fronts.set(c.id,await loadImage(catalog[c.id].src))));
-      let minX=-400,minY=-400,maxX=400,maxY=400;
-      cards.forEach(c=>{minX=Math.min(minX,c.x-35);minY=Math.min(minY,c.y-35);
-        maxX=Math.max(maxX,c.x+W+35);maxY=Math.max(maxY,c.y+H+35);});
-      markers.forEach(m=>{minX=Math.min(minX,m.x-40);minY=Math.min(minY,m.y-40);
-        maxX=Math.max(maxX,m.x+40);maxY=Math.max(maxY,m.y+40);});
-      minY-=76;
       const width=maxX-minX,height=maxY-minY,scale=Math.min(2,4096/width,4096/height);
       const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(width*scale));canvas.height=Math.max(1,Math.ceil(height*scale));
       const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.translate(-minX,-minY);
-      const gradient=ctx.createRadialGradient(0,0,0,0,0,Math.max(width,height)*.75);
+      const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+      const gradient=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(width,height)*.75);
       gradient.addColorStop(0,'#322245');gradient.addColorStop(.5,'#20172f');gradient.addColorStop(1,'#100d20');
       ctx.fillStyle=gradient;ctx.fillRect(minX,minY,width,height);
       ctx.fillStyle=ctx.createPattern(tile,'repeat');ctx.fillRect(minX,minY,width,height);
-      drawOrbit(ctx);
       ctx.textAlign='left';ctx.fillStyle='#ddbd7e';ctx.font='500 22px Georgia, serif';
       ctx.fillText('ONEE TAROT',minX+24,minY+32);
       ctx.fillStyle='#b6a1bc';ctx.font='13px Georgia, serif';
       ctx.fillText('Rider–Waite Tarot',minX+24,minY+52);
-      if(deck.length){
+      if(includeDeck){
         const edges=Math.min(11,Math.max(0,deck.length-1));
         const top=11-edges;
         for(let i=edges;i>=1;i--){
