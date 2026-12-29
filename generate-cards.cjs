@@ -20,11 +20,12 @@ for(const file of fs.readdirSync(classic).sort()){
   gothicFaces.push(gothic+'/'+gothicFile);
 }
 if(cards.length!==78||!gothicFiles.has(78))throw new Error('Expected two complete 78-card decks');
-for(const file of [classic+'/back.jpg',gothic+'/'+gothicFiles.get(78)]){
+for(const file of [classic+'/back.jpg',gothic+'/'+gothicFiles.get(78),gothic+'/'+gothicFiles.get(79)]){
   if(!fs.existsSync(file))throw new Error('Missing back '+file);
 }
 const art={
   classic:{name:'偉特經典彩色',back:classic+'/back.jpg',faces:cards.map(c=>c.src)},
-  gothic:{name:'哥特手繪羊皮',back:gothic+'/'+gothicFiles.get(78),faces:gothicFaces}
+  gothic:{name:'哥特手繪羊皮',back:gothic+'/'+gothicFiles.get(78),
+    backs:{black:gothic+'/'+gothicFiles.get(79)},faces:gothicFaces}
 };
 fs.writeFileSync('cards.js','window.TAROT_CARDS = '+JSON.stringify(cards,null,2)+';\nwindow.TAROT_ART = '+JSON.stringify(art,null,2)+';\n');

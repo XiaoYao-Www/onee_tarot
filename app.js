@@ -5,9 +5,9 @@
   const W=148, H=255, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const catalog=window.TAROT_CARDS;
   const artLibrary=window.TAROT_ART;
-  let artId='classic',artOpen=false;
+  let artId='classic',backId='standard',artOpen=false;
   const faceSrc=id=>artLibrary[artId].faces[id];
-  const backSrc=()=>artLibrary[artId].back;
+  const backSrc=()=>artLibrary[artId].backs?.[backId]||artLibrary[artId].back;
   const faceImages=new Map();
   function preloadFace(id) {
     const src=faceSrc(id);
@@ -262,26 +262,26 @@
     artOpen=false;$('artPicker').hidden=true;viewport.inert=false;
     document.querySelector('.floating').inert=false;$('toggleMenu').focus();
   }
-  function selectArt(id) {
+  function selectArt(id,back='standard') {
     if(!Object.hasOwn(artLibrary,id))return;
-    artId=id;
+    artId=id;backId=back==='standard'||Object.hasOwn(artLibrary[id].backs||{},back)?back:'standard';
     cards.forEach((c,i)=>settleFlip(i));
     updateDeck();saveSoon();closeArtPicker();
   }
   function openArtPicker() {
     setMenu(false);closeMarkerMenu();artOpen=true;
     const options=$('artOptions');options.replaceChildren();
-    for(const [id,art] of Object.entries(artLibrary)){
+    for(const [id,art] of Object.entries(artLibrary))for(const [back,backSrc] of Object.entries({standard:art.back,...art.backs})){
       const button=document.createElement('button');button.className='art-option';
-      button.setAttribute('aria-pressed',String(id===artId));
+      button.setAttribute('aria-pressed',String(id===artId&&back===backId));
       const preview=document.createElement('span');preview.className='art-preview';
       const turn=document.createElement('span');turn.className='art-turn';
-      for(const src of [art.faces[0],art.back]){
+      for(const src of [art.faces[0],backSrc]){
         const img=document.createElement('img');img.src=src;img.alt='';img.draggable=false;turn.append(img);
       }
       preview.append(turn);
-      const label=document.createElement('span');label.textContent=art.name;
-      button.append(preview,label);button.onclick=()=>selectArt(id);options.append(button);
+      const label=document.createElement('span');label.textContent=art.name+(back==='black'?' · 黑卡背':'');
+      button.append(preview,label);button.onclick=()=>selectArt(id,back);options.append(button);
     }
     $('artPicker').hidden=false;viewport.inert=true;document.querySelector('.floating').inert=true;
     $('closeArt').focus();
@@ -343,6 +343,7 @@
     ].sort((a,b)=>a.z-b.z).map(o=>o.value);
     const data=[+camera.zoom.toFixed(3),[Math.round(camera.x),Math.round(camera.y)],
       ['rw',deckSeed===null?deck:deckSeed],items,artId];
+    if(backId!=='standard')data.push(backId);
     return btoa(JSON.stringify(data)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   }
   function saveNow() {
@@ -375,7 +376,7 @@
     }catch{return false;}
   }
   function restoreOrdered(data) {
-    const [zoom,cam,descriptor,items,savedArt]=data;
+    const [zoom,cam,descriptor,items,savedArt,savedBack]=data;
     if(!Number.isFinite(zoom)||!Array.isArray(cam)||cam.length!==2||!cam.every(Number.isFinite)||
       !Array.isArray(items)||!Array.isArray(descriptor))return false;
     const order=descriptor[1];
@@ -398,6 +399,7 @@
     const remaining=seeded?makeDeck(order).filter(id=>!placed.has(id)):order;
     if(new Set([...remaining,...placed]).size!==78||remaining.length+placed.size!==78)return false;
     artId=typeof savedArt==='string'&&Object.hasOwn(artLibrary,savedArt)?savedArt:'classic';
+    backId=typeof savedBack==='string'&&Object.hasOwn(artLibrary[artId].backs||{},savedBack)?savedBack:'standard';
     deck=remaining;deckSeed=seeded?order:null;cards=[];
     parsed.forEach((item,index)=>{
       const z=index+3;

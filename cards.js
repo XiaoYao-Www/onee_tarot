@@ -478,6 +478,9 @@ window.TAROT_ART = {
   "gothic": {
     "name": "哥特手繪羊皮",
     "back": "cards/哥特手繪羊皮/78_卡背.jpeg",
+    "backs": {
+      "black": "cards/哥特手繪羊皮/79_卡背黑.jpeg"
+    },
     "faces": [
       "cards/哥特手繪羊皮/0_愚者.jpeg",
       "cards/哥特手繪羊皮/1_魔術師.jpeg",
