@@ -52,6 +52,24 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);o
 .table-card.held{cursor:grabbing}
 .table-card.held img{box-shadow:0 15px 27px #05030ec9}
 .table-card:focus,.table-card:focus-visible,#deck:focus,#deck:focus-visible{outline:none}
+.physics-switch{margin-left:auto;width:30px;height:17px;border-radius:12px;background:#483953;border:1px solid #796382;position:relative;flex:none}
+.physics-switch:after{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#b8a6bf;transition:transform .18s,background .18s}
+[aria-checked=true] .physics-switch{background:#765b38;border-color:#c7a56b}
+[aria-checked=true] .physics-switch:after{transform:translateX(13px);background:#f0d49b}
+/* Paper edges and reflected light are only painted when explicitly enabled. */
+.realistic{--light-x:36%;--light-y:28%;--shadow-x:1px;--shadow-y:4px}
+.realistic .table-card:not(.flipping):before,.realistic #deck .layer-0:before{
+  content:"";position:absolute;inset:0;border-radius:9px;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,#ba9e74 0px,#ba9e74 1px,#79644f 2px,#a58a65 3px);
+  transform:translate(1px,2px);box-shadow:0 1px 0 #705c45;
+}
+.realistic .table-card:not(.flipping):before{transform:translate(var(--shadow-x),2px)}
+.realistic .table-card img{position:relative;box-shadow:var(--shadow-x) var(--shadow-y) 9px #080512a8}
+.realistic .table-card:not(.flipping):after,.realistic #deck .layer-0:after{
+  content:"";position:absolute;inset:0;border-radius:9px;pointer-events:none;
+  background:radial-gradient(ellipse at var(--light-x) var(--light-y),#fff4d52c 0%,#fff1d30a 38%,#100a1c18 100%);
+}
+.realistic #deck .layer-0{box-shadow:var(--shadow-x) var(--shadow-y) 16px #080510bb}
 .brand{position:fixed;left:28px;top:25px;display:flex;align-items:center;gap:9px;color:#ddbd7e;pointer-events:none;user-select:none}
 .brand span{width:34px;height:34px;display:grid;place-items:center;border:1px solid #9c7c4d;border-radius:50%;font:29px Georgia,serif}
 .brand span svg{display:block;width:24px;height:24px}
@@ -80,6 +98,16 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);o
 #inspectCard.show-back .inspect-face:first-child{visibility:hidden}
 #inspectCard.show-back .inspect-face.back{visibility:visible}
 .inspect-face img.reversed{transform:rotate(180deg)}
+#inspection.realistic #inspectCard:before{
+  content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;
+  background:repeating-linear-gradient(0deg,#aa916c 0px,#aa916c 1px,#75614d 2px,#c6ab80 3px);
+  transform:translateZ(-2px);
+}
+#inspection.realistic .inspect-face:after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(ellipse at var(--inspect-light-x,50%) var(--inspect-light-y,50%),#fff5dc,transparent 68%);
+  opacity:var(--inspect-gloss,.08);
+}
 #inspectHint{margin-top:24px;font-size:12px;color:#b7a6c1;letter-spacing:1px;pointer-events:none}
 #artPicker{position:fixed;inset:0;z-index:220;display:grid;place-items:center;background:#0d091bce;backdrop-filter:blur(10px);padding:16px}
 .art-panel{position:relative;width:min(560px,100%);max-height:90vh;overflow:auto;border:1px solid #705778;border-radius:20px;background:linear-gradient(145deg,#2e203e,#191328);box-shadow:0 18px 55px #06030d99;padding:26px;color:#eee2d7}

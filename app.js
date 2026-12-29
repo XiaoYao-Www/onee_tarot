@@ -3,6 +3,39 @@
   const $ = id => document.getElementById(id);
   const viewport=$('viewport'), world=$('world'), cardRoot=$('cards');
   const W=148, H=255, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  // This rendering preference is deliberately local to the current page session.
+  let realistic=false,lightFrame,lightPoint;
+  $('realisticPhysics').setAttribute('aria-checked','false');
+  function paintTableLight() {
+    lightFrame=undefined;
+    if(!realistic||!lightPoint)return;
+    const x=clamp(lightPoint.x/innerWidth,0,1),y=clamp(lightPoint.y/innerHeight,0,1);
+    world.style.setProperty('--light-x',(15+x*70)+'%');
+    world.style.setProperty('--light-y',(12+y*65)+'%');
+    world.style.setProperty('--shadow-x',((.5-x)*5)+'px');
+    world.style.setProperty('--shadow-y',(3+(.5-y)*3)+'px');
+  }
+  function tableLight(e) {
+    if(!realistic)return;
+    lightPoint={x:e.clientX,y:e.clientY};
+    if(lightFrame===undefined){
+      if(window.requestAnimationFrame)lightFrame=window.requestAnimationFrame(paintTableLight);
+      else paintTableLight();
+    }
+  }
+  $('realisticPhysics').onclick=()=>{
+    realistic=!realistic;
+    $('realisticPhysics').setAttribute('aria-checked',String(realistic));
+    world.classList.toggle('realistic',realistic);
+    $('inspection').classList.toggle('realistic',realistic);
+    if(realistic){lightPoint={x:innerWidth*.3,y:innerHeight*.25};paintTableLight();}
+    else {
+      if(lightFrame!==undefined&&window.cancelAnimationFrame)window.cancelAnimationFrame(lightFrame);
+      lightFrame=undefined;lightPoint=null;
+    }
+  };
+  viewport.addEventListener('pointermove',tableLight,{passive:true});
+  viewport.addEventListener('pointerdown',tableLight,{passive:true});
   const catalog=window.TAROT_CARDS;
   const artLibrary=window.TAROT_ART;
   let artId='classic',backId='standard',artOpen=false;
@@ -234,7 +267,7 @@
     const el=elementFor(i);
     if(!el||!cards[i])return;
     el._flipToken=null;el._flipAnim?.cancel();
-    el._flipAnim=null;paintCard(el,cards[i]);
+    el._flipAnim=null;el.classList.remove('flipping');paintCard(el,cards[i]);
   }
   function flip(i) {
     if(!cards[i])return;
@@ -244,7 +277,7 @@
     if(!el?.firstElementChild?.animate||!motionOK()){paintCard(el,card);return;}
     // Animate the image independently of the deal animation on the card.
     // Each half keeps its own orientation, including reversed faces.
-    const img=el.firstElementChild,token={};el._flipToken=token;
+    const img=el.firstElementChild,token={};el._flipToken=token;el.classList.add('flipping');
     const pose=(angle,up)=>'perspective(900px) rotateY('+angle+'deg) rotateZ('+(up&&card.rev?180:0)+'deg)';
     (async()=>{
       const first=img.animate([{transform:pose(0,wasUp)},{transform:pose(90,wasUp)}],
@@ -257,7 +290,7 @@
         {duration:200,easing:'ease-out'});
       el._flipAnim=second;
       try{await second.finished;}catch{return;}
-      if(el._flipToken===token){el._flipAnim=null;el._flipToken=null;}
+      if(el._flipToken===token){el._flipAnim=null;el._flipToken=null;el.classList.remove('flipping');}
     })();
   }
   function drawAt() {
@@ -575,6 +608,12 @@
     const el=$('inspectCard');
     const back=Math.cos(rx*Math.PI/180)*Math.cos(ry*Math.PI/180)<0;
     el.classList.toggle('show-back',back);
+    if(realistic){
+      const sx=Math.sin(ry*Math.PI/90),sy=Math.sin(rx*Math.PI/90);
+      el.style.setProperty('--inspect-light-x',(50+sx*48)+'%');
+      el.style.setProperty('--inspect-light-y',(50-sy*48)+'%');
+      el.style.setProperty('--inspect-gloss',(.08+Math.min(1,Math.abs(sx)+Math.abs(sy))*.18).toFixed(3));
+    }
     el.style.transform='translate('+panX+'px,'+panY+'px) scale('+(inspectZoom/inspectRaster)+') rotateX('+rx+'deg) rotateY('+ry+'deg)';
   }
   function setInspectRaster(scale) {
