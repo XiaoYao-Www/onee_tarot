@@ -64,32 +64,60 @@
     window.requestAnimationFrame(frame);
   }
   function addMist(el,phase) {
-    for(let i=0;i<12;i++){
+    (el._motes||[]).forEach(m=>m.remove());
+    el._motes=[];
+    for(let i=0;i<28;i++){
       const mote=document.createElement('span');mote.className='mist-mote';
-      const a=i*Math.PI/6,r=25+Math.random()*24;
+      const a=i*Math.PI*2/28+Math.random()*.2,r=22+Math.random()*36,turn=.55+Math.random()*.6;
       mote.style.setProperty('--dx',Math.cos(a)*r+'px');
       mote.style.setProperty('--dy',Math.sin(a)*r+'px');
-      mote.style.setProperty('--delay',Math.random()*70+'ms');
-      el.append(mote);
+      mote.style.setProperty('--mx',Math.cos(a+turn)*r*.42+'px');
+      mote.style.setProperty('--my',Math.sin(a+turn)*r*.42+'px');
+      mote.style.setProperty('--size',(9+Math.random()*21)+'px');
+      mote.style.setProperty('--alpha',(.35+Math.random()*.45).toFixed(2));
+      mote.style.setProperty('--delay',Math.random()*120+'ms');
+      mote.style.setProperty('--mist-rgb',i%3===0?'211 174 243':'235 199 137');
+      el.append(mote);el._motes.push(mote);
     }
     el.classList.add(phase);
+    if(phase==='appearing'){
+      const motes=el._motes;
+      setTimeout(()=>{
+        if(el._motes!==motes)return;
+        motes.forEach(m=>m.remove());el._motes=[];el.classList.remove('appearing');
+      },950);
+    }
+  }
+  function makeGlyph(label,type) {
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 48 48');svg.setAttribute('aria-hidden','true');
+    const text=document.createElementNS(ns,'text');
+    text.setAttribute('x','24');text.setAttribute('y','24');
+    text.setAttribute('text-anchor','middle');text.setAttribute('dominant-baseline','central');
+    text.setAttribute('font-family','Georgia, serif');text.setAttribute('font-weight','600');
+    text.setAttribute('font-size',type==='group'?'20':'24');text.setAttribute('fill','currentColor');
+    text.textContent=label;svg.append(text);return svg;
   }
   function addMarker(type,label,x,y,animate=true,z=nextZ++) {
     if(!Object.hasOwn(markerChoices,type)||!markerChoices[type].includes(label)||!Number.isFinite(x)||!Number.isFinite(y))return;
     const id=++markerSerial,el=document.createElement('div');
     el.className='table-marker '+type;el.dataset.marker=id;
     el.setAttribute('aria-label',(type==='group'?'牌組 ':'牌序 ')+label);
-    const symbol=document.createElement('span');symbol.className='marker-symbol';symbol.textContent=label;el.append(symbol);
+    const symbol=document.createElement('span');symbol.className='marker-symbol';symbol.append(makeGlyph(label,type));el.append(symbol);
     el.style.left=x+'px';el.style.top=y+'px';el.style.zIndex=z;
     const marker={id,type,label,x,y,z,el};markers.set(id,marker);$('markers').append(el);
     if(animate)addMist(el,'appearing');
     return marker;
   }
-  function removeMarker(id) {
+  function removeMarker(id,save=true) {
     const m=markers.get(id);if(!m)return;
     markers.delete(id);m.el.classList.remove('appearing');addMist(m.el,'dissolving');
-    setTimeout(()=>m.el.remove(),750);saveSoon();
+    setTimeout(()=>m.el.remove(),950);if(save)saveSoon();
   }
+  $('clearMarkers').onclick=()=>{
+    const ids=[...markers.keys()];ids.forEach(id=>removeMarker(id,false));
+    setMenu(false);if(ids.length){saveSoon();toast('已清除所有標示');}
+  };
   function closeMarkerMenu() {$('markerMenu').hidden=true;markerAnchor=null;}
   function openMarkerMenu(x,y) {
     clearClick();markerAnchor=point(x,y);
@@ -104,7 +132,7 @@
     const title=document.createElement('div');title.className='marker-option-title';
     title.textContent=type==='card'?'牌序':'牌組';$('markerOptions').append(title);
     for(const label of labels){
-      const b=document.createElement('button');b.textContent=label;b.className=type;
+      const b=document.createElement('button');b.className=type;b.append(makeGlyph(label,type));
       b.setAttribute('aria-label',(type==='card'?'牌序 ':'牌組 ')+label);
       b.onclick=()=>{
         if(!markerAnchor)return;
@@ -251,7 +279,7 @@
     }finally{
       deck=shuffled();cards=[];nextZ=Math.max(3,...[...markers.values()].map(m=>m.z+1));lastPlace=defaultPlace();renderCards();
       viewport.inert=false;document.querySelector('.floating').inert=false;shuffling=false;
-      centerView();saveSoon();toast('Deck shuffled');
+      centerView();saveSoon();
     }
   };
   $('share').onclick=async()=>{
