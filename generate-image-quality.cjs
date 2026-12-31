@@ -5,8 +5,7 @@ const path=require('node:path');
 const {spawn}=require('node:child_process');
 const vm=require('node:vm');
 const levels=[
-  {width:96,quality:45},{width:160,quality:52},{width:320,quality:62},
-  {width:640,quality:72},{width:1800,quality:85}
+  {width:96,quality:45},{width:320,quality:62},{width:1800,quality:85}
 ];
 function convert(source,dest,level){
   return new Promise((resolve,reject)=>{
@@ -30,19 +29,13 @@ async function main(){
       const {source,dest,level}=jobs[next++];
       const original=await fs.stat(source);
       let existing;try{existing=await fs.stat(dest);}catch{}
-      if(!existing||existing.mtimeMs<original.mtimeMs){
+      if(process.argv.includes('--force')||!existing||existing.mtimeMs<original.mtimeMs){
         await fs.mkdir(path.dirname(dest),{recursive:true});
         await convert(source,dest,level);
       }
       if(++done%100===0)console.log(done+'/'+jobs.length);
     }
   }));
-  const sizes={};
-  for(const source of sources){
-    sizes[source]=await Promise.all(levels.map(async(_,i)=>(await fs.stat(
-      path.join('optimized',source.replace(/\.[^.]+$/,'')+'.q'+(i+1)+'.webp'))).size));
-  }
-  await fs.writeFile('image-sizes.js','window.TAROT_IMAGE_SIZES = '+JSON.stringify(sizes)+';\n');
   console.log('Generated '+jobs.length+' WebP variants for '+sources.length+' images.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

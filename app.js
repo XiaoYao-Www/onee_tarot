@@ -253,6 +253,7 @@
       });
   }
   function updateDeck() {
+    images.plan(cards.map(c=>faceSrc(c.id)),deck.slice(-20).reverse().map(faceSrc),backSrc());
     images.bind($('deckBack'),backSrc());
     $('deck').hidden=deck.length===0;
     $('deckLabel').hidden=deck.length===0;
