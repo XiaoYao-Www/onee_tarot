@@ -121,22 +121,5 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--gold);o
 .art-option:hover .art-turn,.art-option:focus-visible .art-turn{animation-play-state:paused}
 @keyframes artRotate{from{transform:rotateY(0deg)}to{transform:rotateY(360deg)}}
 @media(prefers-reduced-motion:reduce){.art-turn{animation:none}}
-@media(max-width:600px),(max-width:900px) and (pointer:coarse){
-  .brand{left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));gap:12px}
-  .brand span{width:42px;height:42px}
-  .brand span svg{width:30px;height:30px}
-  .brand b{font-size:22px;letter-spacing:2.5px}
-  .brand small{font-size:14px;letter-spacing:.7px}
-  .floating{right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));gap:12px}
-  #toggleMenu{width:64px;height:64px}
-  #toggleMenu .icon{width:35px;height:35px}
-  #menu{width:min(280px,calc(100vw - 32px));max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);overflow-y:auto;padding:14px 12px}
-  .menu-title{font-size:15px;padding:4px 10px 10px}
-  #menu button{min-height:48px;padding:10px 12px;font-size:17px;gap:14px}
-  #menu .icon{width:25px;height:25px}
-  .menu-help{font-size:13px;line-height:1.7}
-  .physics-switch{width:34px;height:19px}
-  .physics-switch:after{width:13px;height:13px}
-  [aria-checked=true] .physics-switch:after{transform:translateX(15px)}
-}
+@media(max-width:600px){.brand{left:16px;top:16px}.floating{right:16px;bottom:16px}#toggleMenu{width:52px;height:52px;font-size:34px}}
 @media(prefers-reduced-motion:reduce){*,*:before{transition-duration:.01ms!important}}
