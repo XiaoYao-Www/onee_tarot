@@ -37,6 +37,12 @@ async function main(){
       if(++done%100===0)console.log(done+'/'+jobs.length);
     }
   }));
+  const sizes={};
+  for(const source of sources){
+    sizes[source]=await Promise.all(levels.map(async(_,i)=>(await fs.stat(
+      path.join('optimized',source.replace(/\.[^.]+$/,'')+'.q'+(i+1)+'.webp'))).size));
+  }
+  await fs.writeFile('image-sizes.js','window.TAROT_IMAGE_SIZES = '+JSON.stringify(sizes)+';\n');
   console.log('Generated '+jobs.length+' WebP variants for '+sources.length+' images.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
