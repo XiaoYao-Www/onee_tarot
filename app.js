@@ -223,7 +223,13 @@
     el.style.left=c.x+'px';el.style.top=c.y+'px';el.style.zIndex=c.z;
     el.classList.toggle('reversed',c.up&&c.rev);
     const src=c.up?faceSrc(c.id):backSrc();
-    images.bind(el.firstElementChild,src);
+    if(el._artSource!==src){
+      const previous=el.firstElementChild;
+      if(previous)images.pause(previous);
+      const img=document.createElement('img');img.alt='';img.draggable=false;
+      images.bind(img,src);
+      el.replaceChildren(img);el._artSource=src;
+    }
     el.setAttribute('aria-label',c.up?catalog[c.id].name+(c.rev?'，逆位':''):'未翻開牌卡');
   }
   function appendCard(c,i) {
@@ -268,6 +274,7 @@
     if(!el||!cards[i])return;
     el._flipToken=null;el._flipAnim?.cancel();
     el._flipAnim=null;el.classList.remove('flipping');paintCard(el,cards[i]);
+    el.firstElementChild.style.visibility='';
   }
   function flip(i) {
     if(!cards[i])return;
@@ -279,14 +286,30 @@
     // Each half keeps its own orientation, including reversed faces.
     const img=el.firstElementChild,token={};el._flipToken=token;el.classList.add('flipping');
     const pose=(angle,up)=>'perspective(900px) rotateY('+angle+'deg) rotateZ('+(up&&card.rev?180:0)+'deg)';
+    const ready=images.prepare(card.up?faceSrc(card.id):backSrc()).then(()=>true,()=>false);
     (async()=>{
-      const first=img.animate([{transform:pose(0,wasUp)},{transform:pose(90,wasUp)}],
-        {duration:180,easing:'ease-in',fill:'forwards'});
+      const first=img.animate([{transform:pose(0,wasUp)},{transform:pose(65,wasUp)}],
+        {duration:150,easing:'ease-in',fill:'forwards'});
       el._flipAnim=first;
       try{await first.finished;}catch{return;}
       if(el._flipToken!==token)return;
-      paintCard(el,card);first.cancel();
-      const second=img.animate([{transform:pose(-90,card.up)},{transform:pose(0,card.up)}],
+      const loaded=await ready;
+      if(el._flipToken!==token)return;
+      if(!loaded){
+        card.up=wasUp;first.cancel();settleFlip(i);saveSoon();return;
+      }
+      const edge=img.animate([{transform:pose(65,wasUp)},{transform:pose(90,wasUp)}],
+        {duration:65,easing:'ease-in',fill:'forwards'});
+      first.cancel();el._flipAnim=edge;
+      try{await edge.finished;}catch{return;}
+      if(el._flipToken!==token)return;
+      paintCard(el,card);edge.cancel();
+      const next=el.firstElementChild;
+      next.style.visibility='hidden';
+      try{await next.decode?.();}catch{/* Keep the prepared source if decode is unavailable. */}
+      next.style.visibility='';
+      if(el._flipToken!==token)return;
+      const second=next.animate([{transform:pose(-90,card.up)},{transform:pose(0,card.up)}],
         {duration:200,easing:'ease-out'});
       el._flipAnim=second;
       try{await second.finished;}catch{return;}

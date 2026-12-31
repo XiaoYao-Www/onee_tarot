@@ -58,7 +58,7 @@
     let count=loaded.length;
     for(const state of loaded){
       if(used<=budget&&count<=64)break;
-      if(!needed(state)&&!state.job){release(state);count--;}
+      if(!needed(state)&&!state.job&&!(state.holdUntil>now())){release(state);count--;}
     }
   }
   function fitLevel(state,level){
@@ -68,7 +68,7 @@
       const width=widths[l-1];
       return Math.ceil(width*width*(gothic?1.5:1.72)*4);
     }
-    const spare=[...states.values()].filter(s=>s!==state&&s.image&&!needed(s)&&!s.job)
+    const spare=[...states.values()].filter(s=>s!==state&&s.image&&!needed(s)&&!s.job&&!(s.holdUntil>now()))
       .sort((a,b)=>a.touched-b.touched);
     while(level>state.level&&used-state.bytes+decodedBytes(level)>budget&&spare.length)release(spare.shift());
     while(level>Math.max(1,state.level)&&used-state.bytes+decodedBytes(level)>budget)level--;
@@ -222,6 +222,13 @@
     const state=stateFor(source);
     return state.image?Promise.resolve(state.image):ensure(state,choose(state,2),0,true);
   }
+  function prepare(source){
+    const state=stateFor(source);
+    state.holdUntil=now()+10000;
+    if(state.image)return Promise.resolve(state.image);
+    if(typeof Image==='undefined')return Promise.resolve();
+    return ensure(state,fitLevel(state,initialLevel(state)),0,true);
+  }
   window.addEventListener?.('online',()=>{pump();schedule();});
   connection?.addEventListener?.('change',()=>{
     rate=initialRate();latency=initialLatency();schedule();
@@ -230,5 +237,5 @@
     if(!document.hidden)schedule();
     else for(const state of states.values())if(state.job?.priority===2)state.job.controller?.abort();
   });
-  window.TAROT_IMAGES={bind,pause,urlFor,exportImage,refresh:schedule};
+  window.TAROT_IMAGES={bind,pause,prepare,urlFor,exportImage,refresh:schedule};
 })();
