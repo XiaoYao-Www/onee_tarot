@@ -219,6 +219,15 @@
       $('markerOptions').append(b);
     }
   }
+  function cardPlaceholder(c) {
+    const title=c.up?catalog[c.id].name:'ONEE TAROT';
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 255">'+
+      '<rect width="148" height="255" rx="9" fill="#261b36"/>'+
+      '<g fill="none" stroke="#b9945d" opacity=".7"><rect x="7" y="7" width="134" height="241" rx="6"/>'+
+      '<circle cx="74" cy="108" r="28"/><path d="M74 76l5 27 27 5-27 5-5 27-5-27-27-5 27-5Z"/></g>'+
+      '<text x="74" y="172" text-anchor="middle" fill="#ddbd7e" font-family="serif" font-size="15">'+title+'</text></svg>';
+    return 'data:image/svg+xml,'+encodeURIComponent(svg);
+  }
   function paintCard(el,c) {
     el.style.left=c.x+'px';el.style.top=c.y+'px';el.style.zIndex=c.z;
     el.classList.toggle('reversed',c.up&&c.rev);
@@ -227,7 +236,8 @@
       const previous=el.firstElementChild;
       if(previous)images.pause(previous);
       const img=document.createElement('img');img.alt='';img.draggable=false;
-      images.bind(img,src);
+      img.src=cardPlaceholder(c);
+      images.bind(img,src,5,true);
       el.replaceChildren(img);el._artSource=src;
     }
     el.setAttribute('aria-label',c.up?catalog[c.id].name+(c.rev?'，逆位':''):'未翻開牌卡');
@@ -286,29 +296,14 @@
     // Each half keeps its own orientation, including reversed faces.
     const img=el.firstElementChild,token={};el._flipToken=token;el.classList.add('flipping');
     const pose=(angle,up)=>'perspective(900px) rotateY('+angle+'deg) rotateZ('+(up&&card.rev?180:0)+'deg)';
-    const ready=images.prepare(card.up?faceSrc(card.id):backSrc()).then(()=>true,()=>false);
     (async()=>{
-      const first=img.animate([{transform:pose(0,wasUp)},{transform:pose(65,wasUp)}],
-        {duration:150,easing:'ease-in',fill:'forwards'});
+      const first=img.animate([{transform:pose(0,wasUp)},{transform:pose(90,wasUp)}],
+        {duration:180,easing:'ease-in',fill:'forwards'});
       el._flipAnim=first;
       try{await first.finished;}catch{return;}
       if(el._flipToken!==token)return;
-      const loaded=await ready;
-      if(el._flipToken!==token)return;
-      if(!loaded){
-        card.up=wasUp;first.cancel();settleFlip(i);saveSoon();return;
-      }
-      const edge=img.animate([{transform:pose(65,wasUp)},{transform:pose(90,wasUp)}],
-        {duration:65,easing:'ease-in',fill:'forwards'});
-      first.cancel();el._flipAnim=edge;
-      try{await edge.finished;}catch{return;}
-      if(el._flipToken!==token)return;
-      paintCard(el,card);edge.cancel();
+      paintCard(el,card);first.cancel();
       const next=el.firstElementChild;
-      next.style.visibility='hidden';
-      try{await next.decode?.();}catch{/* Keep the prepared source if decode is unavailable. */}
-      next.style.visibility='';
-      if(el._flipToken!==token)return;
       const second=next.animate([{transform:pose(-90,card.up)},{transform:pose(0,card.up)}],
         {duration:200,easing:'ease-out'});
       el._flipAnim=second;
