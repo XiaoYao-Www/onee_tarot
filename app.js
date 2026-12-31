@@ -2,7 +2,8 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const viewport=$('viewport'), world=$('world'), cardRoot=$('cards');
-  const W=148, H=255, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  let W=148;
+  const H=255, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   // This rendering preference is deliberately local to the current page session.
   let realistic=false,lightFrame,lightPoint;
   $('realisticPhysics').setAttribute('aria-checked','false');
@@ -39,6 +40,13 @@
   const catalog=window.TAROT_CARDS;
   const artLibrary=window.TAROT_ART;
   let artId='classic',backId='standard',artOpen=false;
+  function applyCardSize(preserveCenters=false) {
+    const width=Math.round(H*(artLibrary[artId].ratio||148/255));
+    if(preserveCenters&&width!==W)cards.forEach(c=>{c.x+=(W-width)/2;});
+    W=width;
+    world.style.setProperty('--cw',W+'px');
+    $('inspection').style.setProperty('--card-ratio',W+'/'+H);
+  }
   const faceSrc=id=>artLibrary[artId].faces[id];
   const backSrc=()=>artLibrary[artId].backs?.[backId]||artLibrary[artId].back;
   const faceImages=new Map();
@@ -326,6 +334,7 @@
   function selectArt(id,back='standard') {
     if(!Object.hasOwn(artLibrary,id))return;
     artId=id;backId=back==='standard'||Object.hasOwn(artLibrary[id].backs||{},back)?back:'standard';
+    applyCardSize(true);
     cards.forEach((c,i)=>settleFlip(i));
     updateDeck();saveSoon();closeArtPicker();
   }
@@ -336,6 +345,7 @@
       const button=document.createElement('button');button.className='art-option';
       button.setAttribute('aria-pressed',String(id===artId&&back===backId));
       const preview=document.createElement('span');preview.className='art-preview';
+      preview.style.aspectRatio=String(art.ratio||148/255);
       const turn=document.createElement('span');turn.className='art-turn';
       for(const src of [art.faces[0],backSrc]){
         const img=document.createElement('img');img.src=src;img.alt='';img.draggable=false;turn.append(img);
@@ -460,6 +470,7 @@
     const remaining=seeded?makeDeck(order).filter(id=>!placed.has(id)):order;
     if(new Set([...remaining,...placed]).size!==78||remaining.length+placed.size!==78)return false;
     artId=typeof savedArt==='string'&&Object.hasOwn(artLibrary,savedArt)?savedArt:'classic';
+    applyCardSize();
     backId=typeof savedBack==='string'&&Object.hasOwn(artLibrary[artId].backs||{},savedBack)?savedBack:'standard';
     deck=remaining;deckSeed=seeded?order:null;cards=[];
     parsed.forEach((item,index)=>{
@@ -831,7 +842,7 @@
     }catch{toast('無法匯出圖片，請透過本機網頁伺服器開啟');}
   };
   if(!restore()){deck=shuffled();cards=[];}
-  renderCards();applySceneScale();cameraPaint();saveSoon();
+  applyCardSize();renderCards();applySceneScale();cameraPaint();saveSoon();
   window.addEventListener('resize',cameraPaint);
   window.addEventListener('pagehide',saveNow);
 })();

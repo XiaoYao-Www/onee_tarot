@@ -392,6 +392,7 @@ window.TAROT_CARDS = [
 ];
 window.TAROT_ART = {
   "classic": {
+    "ratio": 0.5803921568627451,
     "name": "偉特經典彩色",
     "back": "cards/偉特經典彩色/back.jpg",
     "faces": [
@@ -476,6 +477,7 @@ window.TAROT_ART = {
     ]
   },
   "gothic": {
+    "ratio": 0.6666666666666666,
     "name": "哥特手繪羊皮",
     "back": "cards/哥特手繪羊皮/78_卡背.jpeg",
     "backs": {
