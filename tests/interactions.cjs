@@ -30,6 +30,7 @@ const ctx={window:{addEventListener(){}},document,location,history,URL,Math,Date
   btoa,atob,setTimeout,clearTimeout,innerWidth:1200,innerHeight:800,matchMedia:()=>({matches:true})};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync('cards.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('image-quality.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync('app.js','utf8'),ctx);
 function pointer(type,target,x,y,id=1){
   get('viewport').emit(type,{target,clientX:x,clientY:y,pointerId:id,button:0,preventDefault(){}});

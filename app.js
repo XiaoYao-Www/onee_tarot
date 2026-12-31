@@ -49,13 +49,7 @@
   }
   const faceSrc=id=>artLibrary[artId].faces[id];
   const backSrc=()=>artLibrary[artId].backs?.[backId]||artLibrary[artId].back;
-  const faceImages=new Map();
-  function preloadFace(id) {
-    const src=faceSrc(id);
-    if(typeof Image==='undefined'||faceImages.has(src))return;
-    const img=new Image();faceImages.set(src,img);img.src=src;
-    img.decode?.().catch(()=>{});
-  }
+  const images=window.TAROT_IMAGES;
   let deck=[], deckSeed=null, cards=[], nextZ=3, camera={x:0,y:0,zoom:1};
   let sceneScale=1,sceneScaleTimer;
   function detailScale(zoom){return clamp(Math.ceil(zoom*2)/2,1,3.5);}
@@ -67,7 +61,7 @@
     cameraPaint();
   }
   function deferSceneScale() {
-    clearTimeout(sceneScaleTimer);sceneScaleTimer=setTimeout(applySceneScale,200);
+    clearTimeout(sceneScaleTimer);sceneScaleTimer=setTimeout(()=>{applySceneScale();images.refresh();},200);
   }
   const defaultPlace=()=>({x:W+36,y:0});
   let lastPlace=defaultPlace();
@@ -229,11 +223,10 @@
     el.style.left=c.x+'px';el.style.top=c.y+'px';el.style.zIndex=c.z;
     el.classList.toggle('reversed',c.up&&c.rev);
     const src=c.up?faceSrc(c.id):backSrc();
-    if(el.firstElementChild.getAttribute('src')!==src) el.firstElementChild.src=src;
+    images.bind(el.firstElementChild,src);
     el.setAttribute('aria-label',c.up?catalog[c.id].name+(c.rev?'，逆位':''):'未翻開牌卡');
   }
   function appendCard(c,i) {
-      preloadFace(c.id);
       const el=document.createElement('div');
       el.className='table-card';el.dataset.card=i;el.tabIndex=0;el.setAttribute('role','button');
       const img=document.createElement('img');img.alt='';img.draggable=false;el.append(img);
@@ -244,8 +237,7 @@
       });
   }
   function updateDeck() {
-    $('deckBack').src=backSrc();
-    deck.slice(-3).forEach(preloadFace);
+    images.bind($('deckBack'),backSrc());
     $('deck').hidden=deck.length===0;
     $('deckLabel').hidden=deck.length===0;
     $('remaining').textContent=deck.length+' CARDS';
@@ -348,7 +340,7 @@
       preview.style.aspectRatio=String(art.ratio||148/255);
       const turn=document.createElement('span');turn.className='art-turn';
       for(const src of [art.faces[0],backSrc]){
-        const img=document.createElement('img');img.src=src;img.alt='';img.draggable=false;turn.append(img);
+        const img=document.createElement('img');img.alt='';img.draggable=false;images.bind(img,src,1);turn.append(img);
       }
       preview.append(turn);
       const label=document.createElement('span');label.textContent=art.name+(back==='black'?' · 黑卡背':'');
@@ -600,10 +592,13 @@
     const c=cards[i], front=c.up?faceSrc(c.id):backSrc(), rear=c.up?backSrc():faceSrc(c.id);
     const makeFace=(src,back,rev)=>{
       const face=document.createElement('div');face.className='inspect-face'+(back?' back':'');
-      const img=document.createElement('img');img.src=src;img.alt='';img.draggable=false;
+      const img=document.createElement('img');img.alt='';img.draggable=false;
       if(rev)img.className='reversed';face.append(img);return face;
     };
-    $('inspectCard').replaceChildren(makeFace(front,false,c.up&&c.rev),makeFace(rear,true,!c.up&&c.rev));
+    const frontFace=makeFace(front,false,c.up&&c.rev),rearFace=makeFace(rear,true,!c.up&&c.rev);
+    const inspectCard=$('inspectCard');
+    inspectCard.replaceChildren(frontFace,rearFace);
+    inspectCard._faces=[{img:frontFace.firstElementChild,src:front},{img:rearFace.firstElementChild,src:rear}];
     $('inspection').hidden=false;
     viewport.inert=true;document.querySelector('.floating').inert=true;
     $('inspection').setAttribute('aria-label',c.up?catalog[c.id].name+' 檢視':'牌背檢視');
@@ -619,6 +614,10 @@
     const el=$('inspectCard');
     const back=Math.cos(rx*Math.PI/180)*Math.cos(ry*Math.PI/180)<0;
     el.classList.toggle('show-back',back);
+    if(el._faces){
+      const visible=el._faces[back?1:0],hidden=el._faces[back?0:1];
+      images.pause(hidden.img);images.bind(visible.img,visible.src);
+    }
     if(realistic){
       const sx=Math.sin(ry*Math.PI/90),sy=Math.sin(rx*Math.PI/90);
       el.style.setProperty('--inspect-light-x',(50+sx*48)+'%');
@@ -645,7 +644,7 @@
     clearTimeout(inspectRasterTimer);
     inspectRasterTimer=setTimeout(()=>{
       if(inspectionId<0)return;
-      setInspectRaster(inspectDetail(inspectZoom));inspectPaint();
+      setInspectRaster(inspectDetail(inspectZoom));inspectPaint();images.refresh();
     },200);
   }
   function stopInspectReturn() {
@@ -753,11 +752,6 @@
     line.setAttribute('y2',i%3===0?'28':'22');line.setAttribute('stroke','currentColor');
     line.setAttribute('transform','rotate('+i*5+' 300 300)');ticks.append(line);
   }
-  function loadImage(src) {
-    return new Promise((resolve,reject)=>{
-      const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src;
-    });
-  }
   function exportLayout() {
     const rects=[
       ...cards.map(c=>({left:c.x,top:c.y,right:c.x+W,bottom:c.y+H})),
@@ -803,10 +797,10 @@
     setMenu(false);toast('正在繪製牌桌圖片');
     try{
       const {includeDeck,minX,minY,maxX,maxY}=exportLayout();
-      const back=includeDeck||cards.some(c=>!c.up)?await loadImage(backSrc()):null;
+      const back=includeDeck||cards.some(c=>!c.up)?await images.exportImage(backSrc()):null;
       const stars=await loadImage(starsUrl);
       const fronts=new Map();
-      await Promise.all(cards.filter(c=>c.up).map(async c=>fronts.set(c.id,await loadImage(faceSrc(c.id)))));
+      for(const c of cards.filter(c=>c.up))fronts.set(c.id,await images.exportImage(faceSrc(c.id)));
       const width=maxX-minX,height=maxY-minY,scale=Math.min(2,4096/width,4096/height);
       const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(width*scale));canvas.height=Math.max(1,Math.ceil(height*scale));
       const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.translate(-minX,-minY);
